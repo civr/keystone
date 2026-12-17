@@ -36,7 +36,7 @@ describe('protocol form', () => {
 		f.saml.entity_id = 'left over';
 		const p = protocolPayload(f);
 		expect(p.config.saml).toBeUndefined();
-		expect(p.config.oidc).toEqual({ redirect_uris: ['https://n.lan/cb', 'https://n.lan/cb2'] });
+		expect(p.config.oidc).toEqual({ redirect_uris: ['https://n.lan/cb', 'https://n.lan/cb2'], logout_uris: [], public: false, no_pkce: false });
 	});
 
 	it('validates like the server', () => {
@@ -70,6 +70,9 @@ describe('connection info', () => {
 		const oidc = connectionInfo(origin, { ...base, protocol: 'oidc', config: { oidc: { client_id: 'cid', redirect_uris: [] } } });
 		expect(oidc).toContainEqual({ label: 'Issuer', value: origin });
 		expect(oidc).toContainEqual({ label: 'Client ID', value: 'cid' });
+		// Opened on the server's IP: the app still needs the public address.
+		const viaIP = connectionInfo('http://10.0.0.5:8080', { ...base, protocol: 'oidc', config: { oidc: { client_id: 'cid', redirect_uris: [] } } }, origin);
+		expect(viaIP).toContainEqual({ label: 'Issuer', value: origin });
 		const ldap = connectionInfo(origin, { ...base, protocol: 'ldap', config: { ldap: { slug: 'jellyfin' }, account: { username: 't.willems', email: '', display_name: '' } } });
 		expect(ldap).toContainEqual({ label: 'Bind DN', value: 'cn=bind,ou=jellyfin,dc=keystone' });
 		expect(ldap).toContainEqual({ label: 'Server', value: 'ldaps://keystone.home.lan:636' });

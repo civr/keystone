@@ -193,6 +193,9 @@ func (s *server) prepareConfig(ctx context.Context, w http.ResponseWriter, id st
 		if prev.OIDC != nil {
 			c.OIDC.ClientID, c.OIDC.SecretHash = prev.OIDC.ClientID, prev.OIDC.SecretHash
 		}
+		if c.OIDC.Public {
+			c.OIDC.SecretHash = ""
+		}
 	}
 	if c.LDAP != nil {
 		c.LDAP.BindSecretHash = ""
@@ -239,6 +242,10 @@ func (s *server) appSecret(w http.ResponseWriter, r *http.Request) {
 	}
 	if a.Config.OIDC == nil && a.Config.LDAP == nil {
 		writeInvalid(w, "protocol", "Only OIDC and LDAP apps have a secret.")
+		return
+	}
+	if a.Config.OIDC != nil && a.Config.OIDC.Public {
+		writeInvalid(w, "config.oidc.public", "A browser or phone app has no client secret.")
 		return
 	}
 	secret, err := randomToken()

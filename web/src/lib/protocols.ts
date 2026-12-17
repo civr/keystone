@@ -21,7 +21,7 @@ export interface ProtocolForm {
 	protocol: Protocol;
 	account: { username: string; email: string; display_name: string };
 	saml: { entity_id: string; acs_url: string; idp_initiated: boolean };
-	oidc: { redirect_uris: string };
+	oidc: { redirect_uris: string; logout_uris: string; public: boolean; no_pkce: boolean };
 	ldap: { slug: string };
 	gate: {
 		host: string;
@@ -44,7 +44,12 @@ export function protocolForm(app: App | null): ProtocolForm {
 		protocol: app?.protocol ?? 'link',
 		account: { username: '', email: '', display_name: '', ...c.account },
 		saml: { entity_id: '', acs_url: '', idp_initiated: false, ...c.saml },
-		oidc: { redirect_uris: (c.oidc?.redirect_uris ?? []).join('\n') },
+		oidc: {
+			redirect_uris: (c.oidc?.redirect_uris ?? []).join('\n'),
+			logout_uris: (c.oidc?.logout_uris ?? []).join('\n'),
+			public: c.oidc?.public ?? false,
+			no_pkce: c.oidc?.no_pkce ?? false
+		},
 		ldap: { slug: c.ldap?.slug ?? '' },
 		gate: {
 			host: c.gate?.host ?? '',
@@ -95,7 +100,12 @@ export function protocolPayload(f: ProtocolForm): { protocol: Protocol; config: 
 			config.saml = { entity_id: f.saml.entity_id.trim(), acs_url: f.saml.acs_url.trim(), idp_initiated: f.saml.idp_initiated };
 			break;
 		case 'oidc':
-			config.oidc = { redirect_uris: lines(f.oidc.redirect_uris) } as AppConfig['oidc'];
+			config.oidc = {
+				redirect_uris: lines(f.oidc.redirect_uris),
+				logout_uris: lines(f.oidc.logout_uris),
+				public: f.oidc.public,
+				no_pkce: f.oidc.no_pkce && !f.oidc.public
+			} as AppConfig['oidc'];
 			break;
 		case 'ldap':
 			config.ldap = { slug: f.ldap.slug.trim() };
@@ -148,9 +158,11 @@ export function protocolError(f: ProtocolForm): { field: string; message: string
 	}
 	if (p.protocol === 'oidc') {
 		const uris = c.oidc!.redirect_uris;
-		if (uris.length < 1 || uris.length > 10) return { field: 'config.oidc.redirect_uris', message: "Vul 1 tot 10 redirect-URI's in." };
+		if (uris.length < 1 || uris.length > 10) return { field: 'config.oidc.redirect_uris', message: 'Enter 1 to 10 redirect URIs.' };
 		if (!uris.every(appUrl))
 			return { field: 'config.oidc.redirect_uris', message: 'Each redirect URI must be an absolute URL without a # part; http only on your home network.' };
+		if (!(c.oidc!.logout_uris ?? []).every(appUrl))
+			return { field: 'config.oidc.logout_uris', message: 'Each sign-out address must be an absolute URL without a # part; http only on your home network.' };
 	}
 	if (p.protocol === 'ldap' && !/^[a-z0-9][a-z0-9-]{0,31}$/.test(c.ldap!.slug))
 		return { field: 'config.ldap.slug', message: 'Use 1 to 32 lowercase letters, digits or dashes.' };
@@ -186,21 +198,25 @@ export function slugify(name: string): string {
 	return s || 'app';
 }
 
-/** Values to copy into the app's own settings, per protocol. */
-export function connectionInfo(origin: string, app: App): { label: string; value: string }[] {
+/**
+ * Values to copy into the app's own settings, per protocol. issuer is
+ * Keystone's public address, which SAML and OIDC apps must use even when
+ * this page was opened on another one.
+ */
+export function connectionInfo(origin: string, app: App, issuer = origin): { label: string; value: string }[] {
 	const host = new URL(origin).hostname;
 	const c = app.config ?? {};
 	switch (app.protocol) {
 		case 'saml':
 			return [
-				{ label: 'IdP metadata', value: `${origin}/saml/metadata` },
-				{ label: 'IdP entity ID', value: `${origin}/saml/metadata` },
-				{ label: 'SSO address', value: `${origin}/saml/sso` }
+				{ label: 'IdP metadata', value: `${issuer}/saml/metadata` },
+				{ label: 'IdP entity ID', value: `${issuer}/saml/metadata` },
+				{ label: 'SSO address', value: `${issuer}/saml/sso` }
 			];
 		case 'oidc':
 			return [
-				{ label: 'Issuer', value: origin },
-				{ label: 'Discovery', value: `${origin}/.well-known/openid-configuration` },
+				{ label: 'Issuer', value: issuer },
+				{ label: 'Discovery', value: `${issuer}/.well-known/openid-configuration` },
 				{ label: 'Client ID', value: c.oidc?.client_id ?? '' }
 			];
 		case 'ldap': {

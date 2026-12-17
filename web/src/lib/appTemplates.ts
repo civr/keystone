@@ -30,6 +30,17 @@ const oidc = (redirect: (b: string) => string) => (base: string, f: ProtocolForm
 
 export const TEMPLATES: AppTemplate[] = [
 	{
+		id: 'app',
+		name: 'My own app',
+		color: '#007aff',
+		hint: 'For an app you build yourself. After saving you get a prompt for Claude that builds Keystone sign-in into it.',
+		apply: (b, f) => {
+			f.protocol = 'oidc';
+			f.oidc.redirect_uris = `${b}/auth/callback`;
+			f.oidc.logout_uris = `${b}/`;
+		}
+	},
+	{
 		id: 'jellyfin',
 		name: 'Jellyfin',
 		color: '#00a4dc',

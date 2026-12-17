@@ -49,6 +49,13 @@ type OIDC struct {
 	ClientID     string   `json:"client_id"`
 	SecretHash   string   `json:"secret_hash,omitempty"`
 	RedirectURIs []string `json:"redirect_uris"`
+	// LogoutURIs are where the app may send the browser after signing out.
+	LogoutURIs []string `json:"logout_uris,omitempty"`
+	// Public is an app without a server (browser or phone), which cannot
+	// keep a secret: PKCE alone proves who redeems the code.
+	Public bool `json:"public,omitempty"`
+	// NoPKCE lets an app that does not know PKCE sign in on its secret alone.
+	NoPKCE bool `json:"no_pkce,omitempty"`
 }
 
 // LDAP configures an app that binds to keystone-ldap.
@@ -262,6 +269,17 @@ func (c *Config) Validate(protocol string) (field, msg string) {
 				return "config.oidc.redirect_uris", "Every redirect URI must be an absolute URL without a # part; http is only allowed on your home network."
 			}
 		}
+		if len(oidc.LogoutURIs) > 10 {
+			return "config.oidc.logout_uris", "Enter at most 10 sign-out addresses."
+		}
+		for _, u := range oidc.LogoutURIs {
+			if !appURL(u) {
+				return "config.oidc.logout_uris", "Every sign-out address must be an absolute URL without a # part; http is only allowed on your home network."
+			}
+		}
+		if oidc.Public && oidc.NoPKCE {
+			return "config.oidc.no_pkce", "An app without a client secret always needs PKCE."
+		}
 		c.OIDC = oidc
 	case LDAPP:
 		if c.RequireMFA {
@@ -279,7 +297,7 @@ func (c *Config) Validate(protocol string) (field, msg string) {
 			gate.BypassPaths = []string{}
 		}
 		if len(gate.BypassPaths) > 32 {
-			return "config.gate.bypass_paths", "Maximaal 32 uitzonderingen."
+			return "config.gate.bypass_paths", "At most 32 exceptions."
 		}
 		for _, p := range gate.BypassPaths {
 			if !strings.HasPrefix(p, "/") || len(p) > 256 || strings.ContainsAny(p, " ?#") {
@@ -291,7 +309,7 @@ func (c *Config) Validate(protocol string) (field, msg string) {
 		}
 		c.Gate = gate
 	default:
-		return "protocol", "Onbekend protocol."
+		return "protocol", "Unknown protocol."
 	}
 	return "", ""
 }

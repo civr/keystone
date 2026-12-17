@@ -22,7 +22,7 @@ export type Protocol = 'link' | 'saml' | 'oidc' | 'ldap' | 'gate' | 'vault';
 export interface AppConfig {
 	account?: { username: string; email: string; display_name: string };
 	saml?: { entity_id: string; acs_url: string; idp_initiated: boolean };
-	oidc?: { client_id: string; redirect_uris: string[] };
+	oidc?: { client_id: string; redirect_uris: string[]; logout_uris?: string[]; public?: boolean; no_pkce?: boolean };
 	ldap?: { slug: string };
 	gate?: { host: string; bypass_paths: string[]; sign_in?: GateSignIn };
 	/** How a vault tile signs in: copy the password, or post the login form. */

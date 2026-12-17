@@ -91,6 +91,26 @@ Add an app under **Settings › Apps** and choose how Keystone signs in. After s
 details the app needs, with a copy button. Under *Owner’s account in the app* you enter who Keystone signs you in
 as for that app (empty = your own account). You can limit each app to chosen people.
 
+### An app you build yourself
+
+1. Make a group `admins` under **Admin › Groups** and add yourself.
+2. Under **Admin › Applications** choose **Add › My own app**, and enter a name and the app's address.
+3. After saving, Keystone shows the client secret once. Put it in the app's environment as `OIDC_CLIENT_SECRET`.
+4. Open *Is this an app you build yourself?*, copy the prompt and paste it into Claude in the app's project.
+
+The app then signs in with OpenID Connect: no passwords of its own, and members of `admins` are admins in it.
+
+### Any app with OpenID Connect
+
+Give the app the issuer (your public Keystone address), client ID and secret. Claims: `sub`, `name`,
+`preferred_username`, `email` and `groups` (the names of the person's Keystone groups; sent with the `profile`
+or `groups` scope). Renaming a group changes what apps receive.
+
+- **Kind of app:** a *web app* has a server and a client secret; a *browser or phone app* has none and uses PKCE only.
+- **PKCE** is required. If an app does not support it, turn on *Allow sign-in without PKCE* for that app.
+- **Signing out:** apps can send people to the `end_session_endpoint` to sign out of Keystone too. Register the
+  address they return to under *After signing out*. Other apps keep their own session until it expires.
+
 ### Bastion (SAML)
 
 In Keystone: protocol **SAML**, entity ID `https://bastion.<domain>/api/auth/saml/metadata`, ACS URL

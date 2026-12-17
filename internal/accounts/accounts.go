@@ -39,8 +39,9 @@ type Account struct {
 	Role         string
 	Disabled     bool
 	CreatedAt    time.Time
-	// Groups are the ids of the groups the account is in.
-	Groups []string
+	// Groups are the ids of the groups the account is in; GroupNames their
+	// names in the same order, as apps see them.
+	Groups, GroupNames []string
 }
 
 // IsOwner reports whether a is the owner.
@@ -113,23 +114,23 @@ func Load(ctx context.Context, q Reader, id string) (Account, error) {
 
 // withGroups fills in the group ids of each account.
 func withGroups(ctx context.Context, q Reader, list []*Account) error {
-	rows, err := q.Query(ctx, `select account_id, group_id::text from group_members`)
+	rows, err := q.Query(ctx, `select m.account_id, g.id::text, g.name from group_members m join groups g on g.id = m.group_id order by g.name`)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	byID := map[string]*Account{}
 	for _, a := range list {
-		a.Groups = []string{}
+		a.Groups, a.GroupNames = []string{}, []string{}
 		byID[a.ID] = a
 	}
 	for rows.Next() {
-		var acct, group string
-		if err := rows.Scan(&acct, &group); err != nil {
+		var acct, group, name string
+		if err := rows.Scan(&acct, &group, &name); err != nil {
 			return err
 		}
 		if a := byID[acct]; a != nil {
-			a.Groups = append(a.Groups, group)
+			a.Groups, a.GroupNames = append(a.Groups, group), append(a.GroupNames, name)
 		}
 	}
 	return rows.Err()

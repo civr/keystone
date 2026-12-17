@@ -1051,19 +1051,26 @@ func (s *server) accountPassword(ctx context.Context, acct accounts.Account, pas
 }
 
 func (s *server) logout(w http.ResponseWriter, r *http.Request) {
+	if s.endSession(w, r) {
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	}
+}
+
+// endSession ends the request's session; false when an answer was written.
+func (s *server) endSession(w http.ResponseWriter, r *http.Request) bool {
 	ctx := r.Context()
 	cfg := settingsFrom(ctx)
 	if err := s.d.Sessions.Revoke(ctx, SessionFrom(ctx).ID); err != nil {
 		slog.Error("auth: revoke session", "err", err)
 		errUnavailable(w)
-		return
+		return false
 	}
 	if err := gatetoken.RevokeSession(ctx, s.d.Valkey, SessionFrom(ctx).ID); err != nil {
 		slog.Warn("auth: revoke gate tokens", "err", err) // they die with the session anyway
 	}
 	setCookie(w, r, cfg, SessionCookie, "", 0)
 	s.d.Audit.Log(ctx, actor(ctx), "logout", clientIP(ctx), nil)
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	return true
 }
 
 func (s *server) me(w http.ResponseWriter, r *http.Request) {

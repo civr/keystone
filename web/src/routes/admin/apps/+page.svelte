@@ -134,6 +134,7 @@
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let proto = $state<ProtocolForm>(protocolForm(null));
 	let protoErrors = $state<Record<string, string>>({});
+	let secret = $state('');
 	let vault = $state({ username: '', password: '', hasPassword: false });
 	// Who can use the app: null is everyone.
 	let access = $state<string[] | null>(null);
@@ -164,7 +165,7 @@
 	let base = $state('');
 	function useTemplate(t: AppTemplate) {
 		template = t;
-		form.name = form.name || t.name;
+		if (t.id !== 'app') form.name = form.name || t.name;
 		form.color = t.color;
 	}
 	$effect(() => {
@@ -181,6 +182,7 @@
 		editing = app;
 		proto = protocolForm(app);
 		protoErrors = {};
+		secret = '';
 		vault = { username: '', password: '', hasPassword: false };
 		access = app?.access ? [...app.access] : null;
 		if (app?.protocol === 'vault' || (app?.protocol === 'gate' && app.config.gate?.sign_in)) loadVault(app);
@@ -266,11 +268,18 @@
 				if (vault.password) v.password = vault.password;
 				await api.send('PUT', `/apps/${editing!.id}/vault`, v);
 			}
+			// A web app cannot sign in without its secret, so it gets one right away.
+			if (proto.protocol === 'oidc' && !proto.oidc.public && !editing!.has_secret) {
+				secret = (await api.send<{ secret: string }>('POST', `/apps/${editing!.id}/secret`)).secret;
+				apps = apps!.map((a) => (a.id === editing!.id ? { ...a, has_secret: true } : a));
+			}
 			// Protocols with connection details stay open so they can be copied.
 			const showInfo = ['saml', 'oidc', 'ldap', 'gate'].includes(proto.protocol);
 			if (showInfo) {
 				editing = apps!.find((a) => a.id === editing!.id) ?? editing;
 				proto = protocolForm(editing);
+				await tick();
+				document.getElementById('app-conn')?.scrollIntoView({ block: 'start' });
 			} else sheetOpen = false;
 		} catch (err) {
 			if (err instanceof ApiError && err.code === 'invalid' && typeof err.data.field === 'string') {
@@ -522,7 +531,7 @@
 			</fieldset>
 		{/if}
 
-		<AppProtocol bind:form={proto} bind:vault app={editing} name={form.name} appUrl={form.url} errors={protoErrors} />
+		<AppProtocol bind:form={proto} bind:vault bind:secret app={editing} name={form.name} appUrl={form.url} errors={protoErrors} />
 
 		{#if formError}<p class="error" role="alert">{formError}</p>{/if}
 

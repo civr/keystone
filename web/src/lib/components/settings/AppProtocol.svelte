@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api';
 	import type { App } from '$lib/apps';
 	import { BYPASS_PRESETS, PROTOCOLS, connectionInfo, slugify, type DetectedLogin, type KnownApp, type ProtocolForm } from '$lib/protocols';
+	import { connectPrompt } from '$lib/connectPrompt';
 	import { copyText } from '$lib/copy';
 	import { proxyConfig, type ProxyKind } from '$lib/proxyConfig';
 	import { toast } from '$lib/toast.svelte';
@@ -9,6 +11,7 @@
 	let {
 		form = $bindable(),
 		vault = $bindable(),
+		secret = $bindable(''),
 		app,
 		name,
 		appUrl = '',
@@ -17,6 +20,8 @@
 		form: ProtocolForm;
 		/** Vault credentials to save with the app; password '' keeps the stored one. */
 		vault: { username: string; password: string; hasPassword: boolean };
+		/** A client secret or bind password just made; shown this once. */
+		secret?: string;
 		app: App | null;
 		name: string;
 		/** The tile's address, where the login form is looked for first. */
@@ -24,8 +29,17 @@
 		errors: Record<string, string>;
 	} = $props();
 
-	let secret = $state('');
 	let making = $state(false);
+	// Keystone's public address, which may differ from the one opened here.
+	let issuer = $state(location.origin);
+	onMount(async () => {
+		try {
+			const r = await fetch('/.well-known/openid-configuration');
+			if (r.ok) issuer = (await r.json()).issuer || issuer;
+		} catch {
+			/* keep this page's address */
+		}
+	});
 	let proxyKind = $state<ProxyKind>('npm');
 	let gateAddr = $state(`${location.hostname}:8081`);
 	const proxyText = $derived(
@@ -34,7 +48,8 @@
 			: ''
 	);
 
-	const info = $derived(app && app.protocol === form.protocol ? connectionInfo(location.origin, app) : []);
+	const info = $derived(app && app.protocol === form.protocol ? connectionInfo(location.origin, app, issuer) : []);
+	const prompt = $derived(app && app.protocol === 'oidc' && form.protocol === 'oidc' ? connectPrompt(issuer, app) : '');
 	const signInHelp: Record<string, string> = {
 		basic: 'The gate adds the stored username and password as Basic auth to every request it lets through.',
 		header: 'The gate adds the stored password in a header, for apps that take an API key.',
@@ -243,11 +258,30 @@
 		<small>Off: the tile opens the address above and the app asks Keystone to sign you in.</small>
 	</label>
 {:else if form.protocol === 'oidc'}
+	<fieldset class="field">
+		<legend class="field-label">Kind of app</legend>
+		<div class="segmented">
+			<label><input type="radio" bind:group={form.oidc.public} value={false} /><span>Web app</span></label>
+			<label><input type="radio" bind:group={form.oidc.public} value={true} /><span>Browser or phone app</span></label>
+		</div>
+		<small>{form.oidc.public ? 'Runs without a server of its own, so it cannot keep a secret. Keystone relies on PKCE instead.' : 'Has a server that keeps the client secret. Right for most apps.'}</small>
+	</fieldset>
 	<label class="field">
 		<span>Redirect URIs</span>
 		<textarea id="config.oidc.redirect_uris" class="input mono" rows="2" spellcheck="false" autocapitalize="none" placeholder="https://nimbus.home.lan/api/auth/sso/callback" aria-invalid={errors['config.oidc.redirect_uris'] ? 'true' : undefined} bind:value={form.oidc.redirect_uris}></textarea>
 		{#if errors['config.oidc.redirect_uris']}<small class="field-error" role="alert">{errors['config.oidc.redirect_uris']}</small>{:else}<small>One per line, exactly as the app sends them.</small>{/if}
 	</label>
+	<label class="field">
+		<span>After signing out</span>
+		<textarea id="config.oidc.logout_uris" class="input mono" rows="2" spellcheck="false" autocapitalize="none" placeholder="https://nimbus.home.lan/" aria-invalid={errors['config.oidc.logout_uris'] ? 'true' : undefined} bind:value={form.oidc.logout_uris}></textarea>
+		{#if errors['config.oidc.logout_uris']}<small class="field-error" role="alert">{errors['config.oidc.logout_uris']}</small>{:else}<small>Optional, one per line: where the app may send people after signing out of Keystone.</small>{/if}
+	</label>
+	{#if !form.oidc.public}
+		<label class="check">
+			<input type="checkbox" bind:checked={form.oidc.no_pkce} />
+			<span>Allow sign-in without PKCE<small>Only for an app that reports “PKCE is required”. It is a little less safe.</small></span>
+		</label>
+	{/if}
 {:else if form.protocol === 'ldap'}
 	<label class="field">
 		<span>Name in LDAP</span>
@@ -455,14 +489,14 @@
 {/if}
 
 {#if info.length || ((form.protocol === 'oidc' || form.protocol === 'ldap') && app?.protocol === form.protocol)}
-	<div class="field">
+	<div id="app-conn" class="field">
 		<span class="field-label">For the app’s settings</span>
 		<dl class="conn">
 			{#each info as row}
 				<dt>{row.label}</dt>
 				<dd><code class="mono">{row.value}</code> <button type="button" class="btn btn-flat btn-sm" onclick={() => copy(row.value)}>Copy</button></dd>
 			{/each}
-			{#if form.protocol === 'oidc' || form.protocol === 'ldap'}
+			{#if (form.protocol === 'oidc' && !form.oidc.public) || form.protocol === 'ldap'}
 				<dt>{form.protocol === 'oidc' ? 'Client secret' : 'Bind password'}</dt>
 				<dd>
 					{#if secret}
@@ -476,6 +510,15 @@
 			{/if}
 		</dl>
 	</div>
+	{#if prompt}
+		<details class="field">
+			<summary class="field-label">Is this an app you build yourself?</summary>
+			<small>Paste this into Claude in the app’s project. It builds in the sign-in. The client secret is not in it; put that in the app’s environment yourself.</small>
+			<textarea class="input mono" rows="10" readonly spellcheck="false" aria-label="Prompt for Claude" value={prompt}></textarea>
+			<div><button type="button" class="btn btn-secondary btn-sm" onclick={() => copy(prompt)}>Copy prompt</button></div>
+			<small>People in the Keystone group “admins” become admins in the app. Make that group under Directory › Groups and add yourself.</small>
+		</details>
+	{/if}
 {:else if form.protocol !== 'link' && form.protocol !== 'vault' && (!app || app.protocol !== form.protocol)}
 	<p class="muted small">After saving, the details for the app appear here.</p>
 {/if}
@@ -522,6 +565,13 @@
 	.account {
 		display: grid;
 		gap: 8px;
+	}
+	details {
+		display: grid;
+		gap: 8px;
+	}
+	summary {
+		cursor: pointer;
 	}
 	.conn {
 		display: grid;

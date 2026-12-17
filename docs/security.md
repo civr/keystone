@@ -49,7 +49,11 @@ What Keystone guarantees, what depends on your configuration, and what it cannot
 ## Apps
 
 - SAML responses and OIDC tokens are signed with keys stored sealed in the database; keys can be rotated.
-- OIDC requires PKCE (S256) and checks redirect URIs exactly.
+- OIDC requires PKCE (S256) and checks redirect URIs exactly. PKCE can be turned off per app, only for apps with a
+  client secret.
+- Every OIDC app gets the names of the person's groups. Apps may give rights on them (such as `admins`), so whoever may
+  manage groups can decide who is an admin in those apps.
+- An app can sign people out of Keystone only with their own ID token; otherwise Keystone asks first.
 - "Sign in for me" posts the app's login form from a one-time page whose Content-Security-Policy allows the form to go
   only to the configured login address.
 - LDAP apps see only the people allowed to use them; LDAPS is required unless you turn plain LDAP on.

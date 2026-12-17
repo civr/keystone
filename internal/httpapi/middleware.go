@@ -169,11 +169,11 @@ func (s *server) originCheck(next http.Handler) http.Handler {
 
 // crossSiteEndpoint reports whether r targets a protocol endpoint that other
 // sites post to by design: SAML AuthnRequests (POST binding) and the OIDC token
-// endpoint (server-to-server, client-authenticated). Neither acts on the
-// session cookie without its own proof.
+// and userinfo endpoints (client or bearer token). None acts on the session
+// cookie without its own proof.
 func crossSiteEndpoint(r *http.Request) bool {
 	p := r.URL.Path
-	return (p == "/saml/sso" || p == "/oidc/token") && (r.URL.RawPath == "" || r.URL.RawPath == p)
+	return (p == "/saml/sso" || p == "/oidc/token" || p == "/oidc/userinfo") && (r.URL.RawPath == "" || r.URL.RawPath == p)
 }
 
 // originAllowed reports whether the request Origin is the page's own origin:

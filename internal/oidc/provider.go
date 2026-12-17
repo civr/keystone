@@ -5,6 +5,7 @@
 package oidc
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -33,13 +34,14 @@ const (
 	TokenPath     = "/oidc/token"
 	UserinfoPath  = "/oidc/userinfo"
 	JWKSPath      = "/oidc/jwks"
+	LogoutPath    = "/oidc/logout"
 	DiscoveryPath = "/.well-known/openid-configuration"
 
 	codeTTL = 60 * time.Second
 )
 
 // Scopes Keystone understands; others are ignored.
-var knownScopes = []string{"openid", "profile", "email", "offline_access"}
+var knownScopes = []string{"openid", "profile", "email", "groups", "offline_access"}
 
 // Discovery returns the provider metadata for issuer.
 func Discovery(issuer string) map[string]any {
@@ -49,15 +51,16 @@ func Discovery(issuer string) map[string]any {
 		"token_endpoint":                        issuer + TokenPath,
 		"userinfo_endpoint":                     issuer + UserinfoPath,
 		"jwks_uri":                              issuer + JWKSPath,
+		"end_session_endpoint":                  issuer + LogoutPath,
 		"response_types_supported":              []string{"code"},
 		"response_modes_supported":              []string{"query"},
 		"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
 		"subject_types_supported":               []string{"public"},
 		"id_token_signing_alg_values_supported": []string{"RS256"},
 		"code_challenge_methods_supported":      []string{"S256"},
-		"token_endpoint_auth_methods_supported": []string{"client_secret_basic", "client_secret_post"},
+		"token_endpoint_auth_methods_supported": []string{"client_secret_basic", "client_secret_post", "none"},
 		"scopes_supported":                      knownScopes,
-		"claims_supported":                      []string{"sub", "iss", "aud", "exp", "iat", "auth_time", "nonce", "preferred_username", "email", "name", "amr"},
+		"claims_supported":                      []string{"sub", "iss", "aud", "exp", "iat", "auth_time", "nonce", "preferred_username", "email", "email_verified", "name", "groups", "amr"},
 	}
 }
 
@@ -101,7 +104,7 @@ func ParseAuthorize(q url.Values, list []apps.App) (AuthRequest, *Error) {
 	slices.Sort(scopes)
 	ar.Scope = strings.Join(slices.Compact(scopes), " ")
 	ar.Challenge = q.Get("code_challenge")
-	if q.Get("code_challenge_method") != "S256" || len(ar.Challenge) != 43 {
+	if (ar.Challenge != "" || !a.Config.OIDC.NoPKCE) && (q.Get("code_challenge_method") != "S256" || len(ar.Challenge) != 43) {
 		return fail("invalid_request", "PKCE with code_challenge_method=S256 is required.")
 	}
 	if len(ar.State) > 1024 || len(ar.Nonce) > 1024 {
@@ -197,11 +200,17 @@ func (p *Provider) Exchange(ctx context.Context, cfg settings.Settings, issuer s
 	if err := json.Unmarshal(raw, &g); err != nil {
 		return Tokens{}, err
 	}
-	sum := sha256.Sum256([]byte(verifier))
-	want := base64.RawURLEncoding.EncodeToString(sum[:])
-	if g.ClientID != client.Config.OIDC.ClientID || g.RedirectURI != redirectURI ||
-		subtle.ConstantTimeCompare([]byte(want), []byte(g.Challenge)) != 1 {
+	if g.ClientID != client.Config.OIDC.ClientID || g.RedirectURI != redirectURI {
 		return Tokens{}, errGrant
+	}
+	// No challenge is only possible for a NoPKCE app; a verifier without one
+	// means somebody stripped it on the way.
+	if g.Challenge != "" || verifier != "" {
+		sum := sha256.Sum256([]byte(verifier))
+		want := base64.RawURLEncoding.EncodeToString(sum[:])
+		if subtle.ConstantTimeCompare([]byte(want), []byte(g.Challenge)) != 1 {
+			return Tokens{}, errGrant
+		}
 	}
 	return p.issue(ctx, cfg, issuer, client, g, true, random)
 }
@@ -253,8 +262,7 @@ func (p *Provider) issue(ctx context.Context, cfg settings.Settings, issuer stri
 	if err != nil {
 		return Tokens{}, err
 	}
-	acct := client.Mapped(owner)
-	sub := base64.RawURLEncoding.EncodeToString(owner.UserHandle)
+	sub := Subject(owner)
 	jti, err := random()
 	if err != nil {
 		return Tokens{}, err
@@ -280,13 +288,7 @@ func (p *Provider) issue(ctx context.Context, cfg settings.Settings, issuer stri
 		if g.Nonce != "" {
 			claims["nonce"] = g.Nonce
 		}
-		scopes := strings.Fields(g.Scope)
-		if slices.Contains(scopes, "profile") {
-			claims["preferred_username"], claims["name"] = acct.Username, acct.DisplayName
-		}
-		if slices.Contains(scopes, "email") && acct.Email != "" {
-			claims["email"], claims["email_verified"] = acct.Email, true
-		}
+		identity(claims, g.Scope, client, owner)
 		if t.IDToken, err = jwt.Signed(signer).Claims(jwt.Claims{
 			Issuer: issuer, Subject: sub, Audience: jwt.Audience{client.Config.OIDC.ClientID},
 			IssuedAt: jwt.NewNumericDate(now), Expiry: jwt.NewNumericDate(now.Add(time.Duration(cfg.Tokens.IDMinutes) * time.Minute)),
@@ -331,29 +333,64 @@ func (p *Provider) JWKS(ctx context.Context) (jose.JSONWebKeySet, error) {
 	return set, nil
 }
 
-// Userinfo verifies a bearer access token and returns the claims for its app.
-func (p *Provider) Userinfo(ctx context.Context, cfg settings.Settings, issuer, bearer string, list []apps.App) (map[string]any, error) {
-	tok, err := jwt.ParseSigned(bearer, []jose.SignatureAlgorithm{jose.RS256})
+// Subject is the sub claim of account o: stable, and no username in it.
+func Subject(o apps.Owner) string { return base64.RawURLEncoding.EncodeToString(o.UserHandle) }
+
+// identity adds what scope lets client know about owner. Groups come with
+// profile too, as many apps have no setting for a groups scope.
+func identity(claims map[string]any, scope string, client apps.App, owner apps.Owner) {
+	acct, scopes := client.Mapped(owner), strings.Fields(scope)
+	if slices.Contains(scopes, "profile") {
+		claims["preferred_username"], claims["name"] = acct.Username, cmp.Or(acct.DisplayName, acct.Username)
+	}
+	if slices.Contains(scopes, "email") && acct.Email != "" {
+		claims["email"], claims["email_verified"] = acct.Email, true
+	}
+	if slices.Contains(scopes, "profile") || slices.Contains(scopes, "groups") {
+		claims["groups"] = append([]string{}, owner.GroupNames...)
+	}
+}
+
+// verify checks raw's signature against the published keys and decodes its
+// claims into dest; errToken when no key fits.
+func (p *Provider) verify(ctx context.Context, raw string, dest ...any) error {
+	tok, err := jwt.ParseSigned(raw, []jose.SignatureAlgorithm{jose.RS256})
 	if err != nil {
-		return nil, errToken
+		return errToken
 	}
 	set, err := p.JWKS(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
+	for _, k := range set.Keys {
+		if tok.Claims(k.Key, dest...) == nil {
+			return nil
+		}
+	}
+	return errToken
+}
+
+// Hint reads the id_token_hint of a sign-out: whose token it is and which
+// client got it. An expired token still counts (OIDC RP-Initiated Logout §2).
+func (p *Provider) Hint(ctx context.Context, issuer, raw string) (sub, clientID string, ok bool) {
+	var c jwt.Claims
+	if raw == "" || p.verify(ctx, raw, &c) != nil || c.Issuer != issuer || len(c.Audience) != 1 {
+		return "", "", false
+	}
+	return c.Subject, c.Audience[0], true
+}
+
+// Userinfo verifies a bearer access token and returns the claims for its app.
+func (p *Provider) Userinfo(ctx context.Context, cfg settings.Settings, issuer, bearer string, list []apps.App) (map[string]any, error) {
 	var c jwt.Claims
 	var extra struct {
 		Scope    string `json:"scope"`
 		ClientID string `json:"client_id"`
 	}
-	ok := false
-	for _, k := range set.Keys {
-		if err := tok.Claims(k.Key, &c, &extra); err == nil {
-			ok = true
-			break
-		}
+	if err := p.verify(ctx, bearer, &c, &extra); err != nil {
+		return nil, err
 	}
-	if !ok || c.ValidateWithLeeway(jwt.Expected{Issuer: issuer, Time: p.now()}, 30*time.Second) != nil {
+	if c.ValidateWithLeeway(jwt.Expected{Issuer: issuer, Time: p.now()}, 30*time.Second) != nil {
 		return nil, errToken
 	}
 	raw, err := p.Valkey.Get(ctx, "oidcat:"+c.ID).Bytes()
@@ -379,15 +416,8 @@ func (p *Provider) Userinfo(ctx context.Context, cfg settings.Settings, issuer, 
 	if err != nil {
 		return nil, err
 	}
-	acct := client.Mapped(owner)
 	out := map[string]any{"sub": c.Subject}
-	scopes := strings.Fields(g.Scope)
-	if slices.Contains(scopes, "profile") {
-		out["preferred_username"], out["name"] = acct.Username, acct.DisplayName
-	}
-	if slices.Contains(scopes, "email") && acct.Email != "" {
-		out["email"], out["email_verified"] = acct.Email, true
-	}
+	identity(out, g.Scope, client, owner)
 	return out, nil
 }
 
