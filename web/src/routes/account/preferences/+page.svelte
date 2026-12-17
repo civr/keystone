@@ -44,7 +44,7 @@
 		align-items: center;
 		gap: 8px;
 		cursor: pointer;
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 	}
 	.look input {
 		position: absolute;
@@ -58,7 +58,7 @@
 		padding: 8px;
 		border-radius: 10px;
 		border: 1px solid var(--c-border);
-		background: #f5f5f5;
+		background: #fafafa;
 	}
 	.swatch span {
 		width: 60%;
@@ -68,13 +68,13 @@
 		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
 	}
 	.swatch.dark {
-		background: #141414;
+		background: #1a1a1a;
 	}
 	.swatch.dark span {
-		background: #3a3a3c;
+		background: #292929;
 	}
 	.swatch.system {
-		background: linear-gradient(135deg, #f5f5f5 50%, #141414 50%);
+		background: linear-gradient(135deg, #fafafa 50%, #1a1a1a 50%);
 	}
 	.look.on .swatch {
 		box-shadow:

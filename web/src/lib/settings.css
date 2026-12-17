@@ -1,6 +1,6 @@
 /*
- * Settings (loaded only with /settings), laid out like the Settings
- * app: a large title, then inset grouped sections — a quiet header above a
+ * Settings (loaded only with /settings), laid out like Windows
+ * Settings: a title, then grouped sections — a quiet header above a
  * white rounded card, 44px rows, separators inset from the leading edge, and
  * a footnote below. Cards are never nested.
  */
@@ -15,16 +15,14 @@
 }
 .pane-title {
 	margin: 0;
-	font-size: 1.75rem;
-	font-weight: 700;
-	line-height: 1.2;
-	letter-spacing: -0.02em;
+	font-size: 1.5rem;
+	line-height: 1.33;
 }
 .pane-intro {
 	margin: 0 0 18px;
 	max-width: 64ch;
 	color: var(--color-text-muted);
-	font-size: 1rem;
+	font-size: 0.875rem;
 	line-height: 1.47;
 	text-wrap: pretty;
 }
@@ -38,7 +36,7 @@
 	margin: 0 0 8px;
 	padding: 0 2px;
 	font-family: var(--font);
-	font-size: 1rem;
+	font-size: 0.875rem;
 	font-weight: 600;
 	line-height: 1.4;
 	letter-spacing: -0.005em;
@@ -75,6 +73,7 @@
 	border: 1px solid var(--c-border);
 	border-radius: var(--radius-card);
 	background: var(--c-bg-card);
+	box-shadow: var(--shadow-sm);
 	overflow: hidden;
 }
 .card > * {
@@ -114,7 +113,7 @@
 }
 .srow .label {
 	display: block;
-	font-size: 1rem;
+	font-size: 0.875rem;
 	font-weight: 400;
 	line-height: 1.35;
 	color: var(--color-text);
@@ -200,7 +199,7 @@
 		box-shadow var(--dur-2) var(--ease);
 }
 .segmented input:checked + span {
-	background: var(--c-elevated);
+	background: var(--c-segment);
 	box-shadow: 0 0 0 1px var(--c-border);
 	font-weight: 600;
 }
@@ -226,7 +225,7 @@
 }
 .savebar .count {
 	flex: 1;
-	font-size: 0.9375rem;
+	font-size: 0.875rem;
 	font-weight: 500;
 	font-variant-numeric: tabular-nums;
 }
@@ -246,7 +245,7 @@
 	padding: 32px 20px;
 	text-align: center;
 	color: var(--color-text-muted);
-	font-size: 0.9375rem;
+	font-size: 0.875rem;
 }
 .empty-note {
 	border: 1px solid var(--c-border);
@@ -274,9 +273,7 @@
 .sheet-msg {
 	margin: 0;
 	color: var(--color-text-muted);
-	font-size: 0.9375rem;
-	line-height: 1.47;
-	text-align: center;
+	line-height: 1.43;
 	text-wrap: pretty;
 }
 .sheet-actions {
@@ -291,8 +288,7 @@
 	}
 	.sheet-actions > .btn {
 		width: 100%;
-		height: 50px;
-		font-size: 1.0625rem;
+		height: 44px;
 	}
 }
 .change-list {

@@ -5,6 +5,7 @@
 	import { api, ApiError } from '$lib/api';
 	import { formatCode } from '$lib/codes';
 	import { brand, logoSrc, pageTitle, loginBackground } from '$lib/brand.svelte';
+	import AuthBrand from '$lib/components/AuthBrand.svelte';
 	import { step as slide } from '$lib/motion';
 
 	/*
@@ -110,7 +111,7 @@
 
 <main class="auth-page" style:background={loginBackground() || undefined}>
 	<div class="auth-card">
-		<div class="auth-brand"><img class="mark" src={logoSrc()} alt="" width="64" height="64" /><span>{brand.name}</span></div>
+		<AuthBrand />
 
 		<div class="auth-stage">
 			{#key current}

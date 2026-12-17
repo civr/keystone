@@ -158,7 +158,7 @@
 
 <style>
 	.sub {
-		margin: 4px 0 0;
+		margin: 4px 0 16px;
 	}
 	.stats {
 		display: grid;
@@ -182,14 +182,14 @@
 		text-decoration: none;
 	}
 	.n {
-		font-size: 2rem;
+		font-size: 1.5rem;
 		font-weight: 650;
 		letter-spacing: -0.02em;
 		font-variant-numeric: tabular-nums;
 	}
 	.l {
 		color: var(--color-text-muted);
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 	}
 	.box {
 		padding: 18px 20px;
@@ -207,7 +207,7 @@
 	}
 	.box h2 {
 		margin: 0 0 12px;
-		font-size: 1.0625rem;
+		font-size: 1rem;
 	}
 	.box-head {
 		display: flex;
@@ -290,7 +290,7 @@
 		grid-template-columns: minmax(0, 1fr) 40% 36px;
 		align-items: center;
 		gap: 10px;
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 	}
 	.name {
 		overflow: hidden;
@@ -325,7 +325,7 @@
 		gap: 12px;
 		padding: 10px 0;
 		border-top: 1px solid var(--c-border2);
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 	}
 	.who,
 	.when {

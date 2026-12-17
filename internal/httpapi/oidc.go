@@ -194,7 +194,7 @@ var logoutTmpl = template.Must(template.New("logout").Parse(`<!doctype html>
 <input type="hidden" name="client_id" value="{{.ClientID}}">
 <input type="hidden" name="post_logout_redirect_uri" value="{{.URI}}">
 <input type="hidden" name="state" value="{{.State}}">
-<p><button type="submit" style="font:inherit;padding:8px 20px">Sign out</button></p>
+<p><button type="submit" style="font:600 14px system-ui,sans-serif;height:32px;padding:0 16px;border:0;border-radius:4px;background:#0078d4;color:#fff">Sign out</button></p>
 <p><a href="/">Stay signed in</a></p>
 </form>
 </body></html>`))

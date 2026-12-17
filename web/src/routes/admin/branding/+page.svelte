@@ -5,8 +5,8 @@
 	import { applyBrand, brandError, DEFAULT_BRAND, logoSrc, type Branding } from '$lib/brand.svelte';
 	import { toast } from '$lib/toast.svelte';
 
-	const ACCENTS = ['#0f6cbd', '#0a7a3f', '#5e5ce6', '#bf3989', '#d70015', '#c2410c', '#0e7490', '#1d1d1f'];
-	const BACKGROUNDS = ['#f5f5f5', '#ffffff', '#f7f6f2', '#f2f6f3', '#f1f4f9', '#f7f3f6'];
+	const ACCENTS = ['#0078d4', '#0a7a3f', '#5e5ce6', '#bf3989', '#d70015', '#c2410c', '#0e7490', '#1d1d1f'];
+	const BACKGROUNDS = ['#fafafa', '#ffffff', '#f7f6f2', '#f2f6f3', '#f1f4f9', '#f7f3f6'];
 
 	let saved = $state<Branding | null>(null);
 	let form = $state<Branding>({ ...DEFAULT_BRAND });
@@ -228,10 +228,7 @@
 		place-items: center;
 		height: 150px;
 		border-radius: var(--radius-card);
-		background:
-			radial-gradient(120% 90% at 15% 10%, color-mix(in srgb, var(--primary) 55%, #fff) 0%, transparent 60%),
-			radial-gradient(110% 90% at 90% 100%, color-mix(in srgb, var(--primary) 70%, #1d1d1f) 0%, transparent 65%),
-			color-mix(in srgb, var(--primary) 35%, #f5f5f5);
+		background: var(--auth-bg);
 	}
 	.mini-card {
 		display: inline-flex;
@@ -324,9 +321,9 @@
 		align-items: center;
 		gap: 8px;
 		padding: 10px 14px;
-		border-bottom: 1px solid var(--c-border);
-		background: var(--c-bg-card);
-		font-size: 0.875rem;
+		background: var(--topbar-bg);
+		color: var(--topbar-ink);
+		font-weight: 600;
 	}
 	.pv-bar img {
 		object-fit: contain;
@@ -349,9 +346,9 @@
 		font-size: 0.8125rem;
 	}
 	.pv-item.active {
-		background: var(--c-selected-mid);
-		color: color-mix(in srgb, var(--primary) 86%, #000);
-		font-weight: 500;
+		background: var(--nav-active);
+		box-shadow: inset 3px 0 0 var(--primary-ink);
+		font-weight: 600;
 	}
 	.pv-box {
 		flex: 1;

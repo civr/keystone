@@ -79,7 +79,7 @@
 		border: 0;
 		border-radius: 50%;
 		background: rgba(118, 118, 128, 0.12);
-		color: #8e8e93;
+		color: var(--color-text-muted);
 		cursor: pointer;
 		transition: background-color var(--dur-1) var(--ease);
 	}

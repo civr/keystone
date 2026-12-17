@@ -7,6 +7,7 @@
 	import { api, ApiError, type Me } from '$lib/api';
 	import { formatCode } from '$lib/codes';
 	import { brand as site, logoSrc, pageTitle, loginBackground } from '$lib/brand.svelte';
+	import AuthBrand from '$lib/components/AuthBrand.svelte';
 	import { step } from '$lib/motion';
 	import {
 		authenticate,
@@ -307,17 +308,13 @@
 	<title>{pageTitle('Sign in')}</title>
 </svelte:head>
 
-{#snippet brand()}
-	<div class="auth-brand"><img class="mark" src={logoSrc()} alt="" width="64" height="64" /><span>{site.name}</span></div>
-{/snippet}
-
 {#snippet busyLabel(text: string)}
 	{#if busy}<span class="spinner" aria-hidden="true"></span>{/if}{text}
 {/snippet}
 
 <main class="auth-page" style:background={loginBackground() || undefined}>
 	<div class="auth-card">
-		{@render brand()}
+		<AuthBrand />
 		<div class="auth-stage">
 			{#key mode}
 				<section in:step={{ dir }} out:step={{ dir, out: true }} aria-labelledby="title">

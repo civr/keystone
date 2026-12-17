@@ -35,6 +35,5 @@
 <style>
 	.pane {
 		max-width: 760px;
-		margin: 0 auto;
 	}
 </style>

@@ -38,7 +38,7 @@ const MaxName = 40
 
 // Defaults is Keystone's own look.
 func Defaults() Branding {
-	return Branding{Name: "Keystone", Accent: "#0f6cbd", Background: "#f5f5f5"}
+	return Branding{Name: "Keystone", Accent: "#0078d4", Background: "#fafafa"}
 }
 
 var hexRe = regexp.MustCompile(`^#[0-9a-f]{6}$`)

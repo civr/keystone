@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, ApiError, type Me } from '$lib/api';
+	import { applyTheme, isDark } from '$lib/appearance';
 	import { firstName } from '$lib/greeting';
 	import { ADMIN_NAV, USER_NAV, navFor, isActive, searchHref } from '$lib/nav';
 	import { toast } from '$lib/toast.svelte';
@@ -18,7 +19,7 @@
 		portal = 'user',
 		children
 	}: {
-		/** Which portal: the user portal (light menu) or /admin (dark menu). */
+		/** Which portal: the user portal or /admin. */
 		portal?: 'user' | 'admin';
 		/** The page fills the window edge to edge (no padding, no max width). */
 		full?: boolean;
@@ -110,6 +111,12 @@
 		}
 	}
 
+	let dark = $state(isDark());
+	function flipTheme() {
+		dark = !dark;
+		applyTheme(dark ? 'dark' : 'light');
+	}
+
 	const path = $derived(page.url.pathname);
 </script>
 
@@ -155,13 +162,42 @@
 	</nav>
 {/snippet}
 
-<div class="shell {portal}" class:icons={iconsOnly}>
+{#snippet brandLogo()}
+	<!-- A logo drawn for a white page gets a white plate on the dark bar. -->
+	<img class="brand-mark" class:plate={!!brand.logo} src={logoSrc()} alt="" width="24" height="24" />
+	<span class="brand-name">{brand.name}</span>
+{/snippet}
+
+<div class="shell" class:icons={iconsOnly}>
+	<header class="topbar">
+		<button type="button" class="topbar-btn menu-btn" aria-label="Open menu" aria-expanded={drawerOpen} onclick={openDrawer}>
+			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" /></svg>
+		</button>
+		<a class="brand" href="/" aria-label="{brand.name}, my apps">{@render brandLogo()}</a>
+		<div class="search">
+			<TopbarSearch bind:value={query} onsubmit={search} />
+		</div>
+		{#if me?.admin}
+			<a class="switch-portal" href={portal === 'admin' ? '/' : '/admin'}>{portal === 'admin' ? 'User portal' : 'Admin'}</a>
+		{/if}
+		<button type="button" class="topbar-btn" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} title={dark ? 'Light mode' : 'Dark mode'} onclick={flipTheme}>
+			<svg viewBox="0 0 20 20" aria-hidden="true">
+				{#if dark}
+					<circle cx="10" cy="10" r="3.2" /><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" />
+				{:else}
+					<path d="M16.5 12A7 7 0 0 1 8 3.5a7 7 0 1 0 8.5 8.5z" />
+				{/if}
+			</svg>
+		</button>
+		{#if me}
+			<UserMenu name={me.display_name?.trim() || firstName(me)} username={me.username} settingsHref="/account" onlogout={logout} />
+		{:else}
+			<div class="user-ghost" aria-hidden="true"><span class="ghost"></span></div>
+		{/if}
+	</header>
+
 	<aside class="rail">
 		<div class="rail-inner">
-			<a class="brand" href="/" aria-label="{brand.name}, my apps">
-				<img class="brand-mark" src={logoSrc()} alt="" width="40" height="40" />
-				<span class="brand-name">{brand.name}</span>
-			</a>
 			{@render menu(iconsOnly, 'rail')}
 			<button
 				type="button"
@@ -178,39 +214,15 @@
 		</div>
 	</aside>
 
-	<div class="main">
-		<header class="topbar">
-			<button type="button" class="topbar-btn menu-btn" aria-label="Open menu" aria-expanded={drawerOpen} onclick={openDrawer}>
-				<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" /></svg>
-			</button>
-			<div class="search">
-				<TopbarSearch bind:value={query} onsubmit={search} />
-			</div>
-			{#if me?.admin}
-				<a class="btn btn-secondary btn-sm switch-portal" href={portal === 'admin' ? '/' : '/admin'}>
-					{portal === 'admin' ? 'User portal' : 'Admin'}
-				</a>
-			{/if}
-			{#if me}
-				<UserMenu name={me.display_name?.trim() || firstName(me)} username={me.username} settingsHref="/account" onlogout={logout} />
-			{:else}
-				<div class="user-ghost" aria-hidden="true"><span class="ghost"></span></div>
-			{/if}
-		</header>
-
-		<main class="content" class:full>
-			<div class="inner">{@render children()}</div>
-		</main>
-	</div>
+	<main class="content" class:full>
+		<div class="inner">{@render children()}</div>
+	</main>
 </div>
 
 <dialog class="drawer" bind:this={drawer} aria-label="Menu" onclose={() => (drawerOpen = false)} onclick={(e) => e.target === drawer && closeDrawer()}>
 	<div class="drawer-panel">
 		<div class="drawer-head">
-			<span class="brand">
-				<img class="brand-mark" src={logoSrc()} alt="" width="40" height="40" />
-				<span class="brand-name">{brand.name}</span>
-			</span>
+			<span class="brand">{@render brandLogo()}</span>
 			<button type="button" class="topbar-btn" aria-label="Close menu" onclick={closeDrawer}>
 				<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg>
 			</button>
@@ -220,13 +232,13 @@
 </dialog>
 
 <style>
-	/* A window, as a Mac app: the sidebar and the bar stay put and only the
-	   content pane scrolls, and only when it must. The page never scrolls. */
+	/* As the Remote Desktop web client: a dark bar across the top, the menu
+	   below it on the left. Only the content scrolls; the page never does. */
 	.shell {
 		--menu-w: var(--nav-w);
-		--bar-h: 52px;
 		display: grid;
 		grid-template-columns: var(--menu-w) minmax(0, 1fr);
+		grid-template-rows: 48px minmax(0, 1fr);
 		height: 100dvh;
 		overflow: hidden;
 		background: var(--color-bg);
@@ -234,105 +246,111 @@
 	.shell.icons {
 		--menu-w: var(--nav-w-icons);
 	}
-	.main {
-		min-width: 0;
-		min-height: 0;
-		display: flex;
-		flex-direction: column;
-	}
 
-	/* ── Toolbar ── */
+	/* ── The bar ── */
 	.topbar {
-		flex: none;
+		grid-column: 1 / -1;
 		z-index: var(--z-sticky);
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		height: var(--bar-h);
-		padding: 0 16px 0 24px;
+		gap: 4px;
+		padding: 0 8px 0 18px;
 		background: var(--topbar-bg);
-		border-bottom: 1px solid var(--topbar-stroke);
+		box-shadow: 0 1px 0 var(--topbar-stroke);
 		color: var(--topbar-ink);
+	}
+	.topbar :global(:focus-visible) {
+		outline-color: #fff;
+		outline-offset: -2px;
+	}
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+		color: var(--topbar-ink);
+		text-decoration: none;
+	}
+	.brand:hover {
+		text-decoration: none;
+	}
+	.brand-mark {
+		flex: none;
+		width: 24px;
+		height: 24px;
+		object-fit: contain;
+	}
+	.brand-mark.plate {
+		padding: 2px;
+		border-radius: var(--radius-xs);
+		background: #fff;
+	}
+	.brand-name {
+		overflow: hidden;
+		font-size: 1rem;
+		font-weight: 600;
+		white-space: nowrap;
+		text-overflow: ellipsis;
 	}
 	.search {
 		flex: 1;
 		min-width: 0;
 		display: flex;
-		justify-content: center;
+		justify-content: flex-end;
+		margin: 0 8px 0 16px;
+	}
+	.switch-portal {
+		display: flex;
+		align-items: center;
+		flex: none;
+		height: 48px;
+		padding: 0 12px;
+		color: var(--topbar-ink);
+		text-decoration: none;
+	}
+	.switch-portal:hover {
+		background: var(--topbar-hover);
+		text-decoration: none;
 	}
 	.user-ghost {
 		display: grid;
 		place-items: center;
-		width: 40px;
-		height: 40px;
+		width: 48px;
+		height: 48px;
 	}
 	.user-ghost .ghost {
-		width: 30px;
-		height: 30px;
+		width: 28px;
+		height: 28px;
 		border-radius: 50%;
+		background: var(--topbar-hover);
 	}
-
 	.topbar-btn {
 		display: grid;
 		place-items: center;
 		flex: none;
-		width: 36px;
-		height: 36px;
+		width: 48px;
+		height: 48px;
 		border: 0;
-		border-radius: var(--radius-sm);
 		background: transparent;
-		color: var(--topbar-ink-2);
+		color: inherit;
 		cursor: pointer;
-		transition: background-color var(--dur-2) var(--ease);
 	}
 	.topbar-btn:hover {
 		background: var(--topbar-hover);
-		color: var(--topbar-ink);
-	}
-	.topbar-btn:active {
-		background: var(--press);
 	}
 	.topbar-btn svg {
 		width: 20px;
 		height: 20px;
 		fill: none;
 		stroke: currentColor;
-		stroke-width: 1.7;
+		stroke-width: 1.5;
 		stroke-linecap: round;
-	}
-	@media (pointer: coarse) {
-		.topbar-btn {
-			width: 44px;
-			height: 44px;
-		}
+		stroke-linejoin: round;
 	}
 	.menu-btn {
 		display: none;
 	}
 
-	/* The admin menu is longer: denser rows so it fits the window. */
-	.shell.admin .nav-link {
-		height: 34px;
-		margin: 1px 12px;
-		font-size: 0.9375rem;
-	}
-	.shell.admin .glyph {
-		width: 22px;
-		height: 22px;
-	}
-	.shell.admin .nav-link .glyph svg {
-		width: 14px;
-		height: 14px;
-	}
-	.shell.admin .nav-group {
-		padding-top: 14px;
-	}
-	.shell.admin .brand {
-		height: 64px;
-	}
-	.switch-portal {
-		flex: none;
-	}
 	.nav-group.fold {
 		display: flex;
 		align-items: center;
@@ -342,17 +360,13 @@
 		background: none;
 		text-align: left;
 		cursor: pointer;
-		font: inherit;
-		font-size: 0.8125rem;
-		font-weight: 600;
-		color: var(--nav-ink-2);
 	}
 	.nav-group.fold svg {
 		width: 16px;
 		height: 16px;
 		fill: none;
 		stroke: currentColor;
-		stroke-width: 1.8;
+		stroke-width: 1.5;
 		transition: transform var(--dur-2) var(--ease);
 	}
 	.nav-group.fold[aria-expanded='false'] svg {
@@ -362,10 +376,11 @@
 		display: none;
 	}
 
-	/* ── Sidebar ── */
+	/* ── The navigation pane ── */
 	.rail {
+		min-height: 0;
 		background: var(--nav-bg);
-		border-right: 1px solid var(--topbar-stroke);
+		border-right: 1px solid var(--nav-rule);
 		color: var(--nav-ink);
 	}
 	.rail-inner {
@@ -374,41 +389,7 @@
 		height: 100%;
 		overflow-y: auto;
 		overflow-x: hidden;
-		padding: 0 0 8px;
-	}
-	.brand {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		height: 84px;
-		padding: 0 22px;
-		color: var(--nav-ink);
-		text-decoration: none;
-		overflow: hidden;
-		flex: none;
-	}
-	.brand:hover {
-		text-decoration: none;
-	}
-	.brand-mark {
-		flex: none;
-		width: 40px;
-		height: 40px;
-		object-fit: contain;
-	}
-	.brand-name {
-		font-family: var(--font-display);
-		font-size: 1.25rem;
-		font-weight: 600;
-		letter-spacing: -0.02em;
-		white-space: nowrap;
-	}
-	.icons .brand {
-		justify-content: center;
-		padding: 0;
-	}
-	.icons .brand-name {
-		display: none;
+		padding: 6px 0;
 	}
 	nav {
 		flex: 1;
@@ -420,54 +401,46 @@
 	}
 	.nav-group {
 		margin: 0;
-		padding: 22px 24px 6px;
-		font-size: 0.8125rem;
+		padding: 14px 18px 4px;
+		font-size: 0.75rem;
 		font-weight: 600;
-		line-height: 1.4;
+		line-height: 1.43;
 		color: var(--nav-ink-2);
 	}
 	.nav-rule {
 		height: 1px;
-		margin: 12px 18px;
+		margin: 8px 0;
 		background: var(--nav-rule);
 	}
-	/* Rows inset 10px; the selected row is shaded and marked by an accent bar. */
+	/* The current item: a grey fill and an accent mark on its left. */
 	.nav-link {
 		position: relative;
 		display: flex;
 		align-items: center;
-		gap: 9px;
-		margin: 2px 12px;
-		padding: 0 10px;
-		height: 40px;
+		gap: 10px;
+		height: 34px;
+		margin: 1px 6px;
+		padding: 0 12px;
 		border-radius: var(--radius-sm);
 		color: var(--nav-ink);
-		font-size: 1.0625rem;
-		font-weight: 400;
+		font-size: 0.875rem;
 		text-decoration: none;
 		white-space: nowrap;
-		transition: background-color var(--dur-1) var(--ease);
 	}
 	.nav-link:hover {
 		background: var(--nav-hover);
+		color: var(--nav-active-ink);
 		text-decoration: none;
 	}
-	.nav-link:active {
-		background: var(--press);
+	@media (pointer: coarse) {
+		.nav-link {
+			height: 44px;
+		}
 	}
-	/* Icons are monochrome; the selected one takes the accent. */
 	.glyph {
 		display: grid;
 		place-items: center;
 		flex: none;
-		width: 26px;
-		height: 26px;
-		color: var(--nav-ink-2);
-	}
-	.nav-link .glyph svg {
-		width: 16px;
-		height: 16px;
-		stroke-width: 2;
 	}
 	.nav-link.active,
 	.nav-link.active:hover {
@@ -479,48 +452,43 @@
 		content: '';
 		position: absolute;
 		left: 0;
-		top: 50%;
+		top: 9px;
+		bottom: 9px;
 		width: 3px;
-		height: 16px;
-		margin-top: -8px;
-		border-radius: var(--radius-full);
-		background: var(--primary);
+		border-radius: 2px;
+		background: var(--primary-ink);
 	}
 	.nav-link.active .glyph {
-		color: var(--primary-dark);
+		color: var(--primary-ink);
 	}
 	.nav-link.icon-only {
 		justify-content: center;
-		gap: 0;
-		height: 36px;
-		margin: 2px 12px;
 		padding: 0;
 	}
 	.nav-link svg,
 	.nav-foot svg {
 		flex: none;
-		width: 18px;
-		height: 18px;
+		width: 16px;
+		height: 16px;
 		fill: none;
 		stroke: currentColor;
-		stroke-width: 1.7;
+		stroke-width: 1.6;
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
 	.nav-foot {
 		display: flex;
 		align-items: center;
-		gap: 9px;
-		margin: 8px 10px 4px;
-		padding: 0 10px;
-		height: 32px;
+		flex: none;
+		gap: 10px;
+		height: 34px;
+		margin: 8px 6px 0;
+		padding: 0 12px;
 		border: 0;
 		border-radius: var(--radius-sm);
 		background: transparent;
 		color: var(--nav-ink-2);
-		font-size: 0.8125rem;
 		cursor: pointer;
-		transition: background-color var(--dur-1) var(--ease);
 	}
 	.nav-foot:hover {
 		background: var(--nav-hover);
@@ -528,31 +496,21 @@
 	}
 	.icons .nav-foot {
 		justify-content: center;
-		margin: 8px 12px 4px;
 		padding: 0;
 	}
 
 	.content {
-		flex: 1;
 		min-width: 0;
 		min-height: 0;
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		padding: 20px 40px 20px;
-	}
-	.inner {
-		max-width: 1080px;
-		margin: 0 auto;
-	}
-	.shell.admin .inner {
-		max-width: none;
+		padding: 24px 32px 32px;
 	}
 	.content.full {
 		padding: 0;
 		overflow: hidden;
 	}
 	.content.full .inner {
-		max-width: none;
 		height: 100%;
 	}
 
@@ -563,11 +521,17 @@
 			grid-template-columns: minmax(0, 1fr);
 		}
 		.topbar {
-			gap: 6px;
-			padding: 0 max(10px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
+			gap: 0;
+			padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 		}
 		.menu-btn {
 			display: grid;
+		}
+		.topbar .brand-name {
+			display: none;
+		}
+		.search {
+			margin: 0 4px 0 12px;
 		}
 		.search :global(.search) {
 			width: 100%;
@@ -612,8 +576,10 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		height: var(--bar-h);
-		padding: 0 6px 0 0;
+		height: 48px;
+		padding: 0 0 0 18px;
+		background: var(--topbar-bg);
+		color: var(--topbar-ink);
 	}
 	@keyframes overlay-in {
 		from {

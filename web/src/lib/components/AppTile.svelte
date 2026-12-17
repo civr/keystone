@@ -62,6 +62,7 @@
 		border: 1px solid var(--c-border);
 		border-radius: var(--radius-card);
 		background: var(--c-bg-card);
+		box-shadow: var(--shadow-sm);
 		color: var(--color-text);
 		text-decoration: none;
 		-webkit-touch-callout: none;
@@ -73,8 +74,8 @@
 	.tile:hover {
 		text-decoration: none;
 		border-color: color-mix(in srgb, var(--primary) 40%, var(--c-border));
-		box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
-		transform: translateY(-1px);
+		box-shadow: var(--shadow-md);
+		transform: translateY(-2px);
 	}
 	.tile:active {
 		transform: scale(0.985);
@@ -105,7 +106,7 @@
 	}
 	.name {
 		max-width: 100%;
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 		font-weight: 500;
 		line-height: 1.25;
 		text-align: center;
@@ -142,7 +143,7 @@
 	.tile:focus-visible {
 		outline: none;
 		border-color: var(--primary);
-		box-shadow: 0 0 0 3px var(--focus-ring);
+		box-shadow: 0 0 0 1px var(--primary);
 	}
 	.disabled {
 		opacity: 0.4;

@@ -435,7 +435,7 @@
 		padding: 10px 12px 10px 18px;
 		border-bottom: 1px solid var(--c-border);
 		color: var(--color-text-muted);
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 	}
 	.add {
 		width: 36px;
@@ -475,7 +475,7 @@
 		min-width: 0;
 	}
 	.title {
-		font-size: 1.0625rem;
+		font-size: 1rem;
 		font-weight: 600;
 		white-space: nowrap;
 		overflow: hidden;
@@ -483,7 +483,7 @@
 	}
 	.sub {
 		color: var(--color-text-muted);
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -500,14 +500,14 @@
 		border-radius: 9px;
 		background: hsl(var(--hue) 62% 50%);
 		color: #fff;
-		font-size: 1.125rem;
+		font-size: 1rem;
 		font-weight: 600;
 	}
 	.mark.big {
 		width: 72px;
 		height: 72px;
 		border-radius: 16px;
-		font-size: 2rem;
+		font-size: 1.5rem;
 	}
 	.detail-pane {
 		min-height: 0;
@@ -544,7 +544,7 @@
 		flex: 1;
 		min-width: 0;
 		margin: 0;
-		font-size: 1.875rem;
+		font-size: 1.5rem;
 	}
 	.fields {
 		display: grid;
@@ -565,7 +565,7 @@
 	}
 	.k {
 		color: var(--color-text-muted);
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 	}
 	.v-row {
 		display: flex;
@@ -574,7 +574,7 @@
 		gap: 12px;
 	}
 	.v {
-		font-size: 1.0625rem;
+		font-size: 1rem;
 		overflow-wrap: anywhere;
 	}
 	.v.dots {
@@ -588,7 +588,7 @@
 		white-space: pre-wrap;
 	}
 	.link-v {
-		color: var(--primary-dark);
+		color: var(--primary-ink);
 	}
 	.lock,
 	.locked {
@@ -652,7 +652,7 @@
 	}
 	.note-input {
 		font-family: var(--font);
-		font-size: 1rem;
+		font-size: 0.875rem;
 	}
 	@media (max-width: 767px) {
 		.vault {

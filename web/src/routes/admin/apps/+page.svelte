@@ -640,7 +640,7 @@
 		flex-direction: column;
 	}
 	.label {
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 		font-weight: 400;
 		line-height: 1.35;
 		overflow: hidden;
@@ -733,7 +733,7 @@
 	}
 	.empty-title {
 		color: var(--color-text);
-		font-size: 1.0625rem;
+		font-size: 1rem;
 		font-weight: 600;
 	}
 	.empty .btn {
@@ -754,7 +754,7 @@
 		background: var(--color-bg);
 	}
 	.preview-name {
-		font-size: 1.0625rem;
+		font-size: 1rem;
 		font-weight: 600;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -813,7 +813,7 @@
 	.swatch.custom::after {
 		content: '+';
 		color: var(--color-text-muted);
-		font-size: 1rem;
+		font-size: 0.875rem;
 		font-weight: 600;
 		line-height: 1;
 		pointer-events: none;

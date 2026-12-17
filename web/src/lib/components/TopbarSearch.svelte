@@ -68,27 +68,30 @@
 </label>
 
 <style>
-	/* A Spotlight-style field: a grey capsule-ish fill, no stroke, a soft ring on focus. */
+	/* Translucent on the dark bar; white while you type. */
 	.search {
 		display: flex;
 		align-items: center;
 		gap: 7px;
-		width: 380px;
+		width: 320px;
 		max-width: 100%;
-		height: 36px;
-		padding: 0 5px 0 11px;
+		height: 32px;
+		padding: 0 5px 0 10px;
 		border: 1px solid var(--topbar-field-stroke);
 		border-radius: var(--radius-control);
 		background: var(--topbar-field);
 		color: var(--topbar-ink-2);
 		cursor: text;
-		transition:
-			background-color var(--dur-2) var(--ease),
-			box-shadow var(--dur-2) var(--ease);
+	}
+	.search:hover {
+		background: rgba(255, 255, 255, 0.18);
 	}
 	.search:focus-within {
-		background: var(--c-field);
-		box-shadow: 0 0 0 1px var(--primary);
+		--topbar-ink: #242424;
+		--topbar-ink-2: #616161;
+		border-color: #fff;
+		background: #fff;
+		color: #616161;
 	}
 	.lens {
 		flex: none;
@@ -108,7 +111,7 @@
 		outline: 0;
 		background: transparent;
 		color: var(--topbar-ink);
-		font-size: 1rem;
+		font-size: 0.875rem;
 	}
 	input::placeholder {
 		color: var(--topbar-ink-2);
@@ -120,12 +123,10 @@
 	kbd {
 		flex: none;
 		margin-right: 3px;
-		padding: 1px 6px;
-		border-radius: 5px;
-		background: rgba(0, 0, 0, 0.06);
+		padding: 0 5px;
+		border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
 		color: var(--topbar-ink-2);
-		font: 500 0.75rem/1.5 var(--font);
-		letter-spacing: 0.02em;
+		font: 0.6875rem/16px var(--font);
 	}
 	@media (hover: none) {
 		kbd {
@@ -140,19 +141,19 @@
 		height: 22px;
 		margin-right: 2px;
 		border: 0;
-		border-radius: 50%;
-		background: #aeaeb2;
-		color: #fff;
+		border-radius: var(--radius-sm);
+		background: transparent;
+		color: var(--topbar-ink-2);
 		cursor: pointer;
 	}
 	.clear:hover {
-		background: #8e8e93;
+		background: rgba(128, 128, 128, 0.25);
 	}
 	.clear svg {
 		width: 9px;
 		height: 9px;
 		stroke: currentColor;
-		stroke-width: 2.4;
+		stroke-width: 1.6;
 		stroke-linecap: round;
 	}
 	@media (pointer: coarse) {
@@ -160,7 +161,7 @@
 			font-size: 16px;
 		}
 		.search {
-			height: 40px;
+			height: 36px;
 		}
 	}
 </style>

@@ -65,6 +65,7 @@
 		border-radius: var(--radius-sheet);
 		border: 1px solid var(--c-border);
 		background: var(--c-bg-card);
+		box-shadow: var(--shadow-lg);
 	}
 	dialog[open]::backdrop {
 		animation: overlay-in var(--dur-3) var(--ease) both;
@@ -73,53 +74,41 @@
 		animation: sheet-in var(--dur-4) var(--ease-out) both;
 	}
 	header {
-		position: relative;
 		display: flex;
 		align-items: center;
-		justify-content: center;
-		min-height: 56px;
-		padding: 14px 52px 6px;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 14px 14px 6px 24px;
 	}
 	h2 {
 		margin: 0;
-		font-size: 1.0625rem;
-		font-weight: 600;
-		line-height: 1.3;
-		letter-spacing: -0.015em;
-		text-align: center;
+		font-size: 1.25rem;
+		line-height: 1.4;
 	}
 	.body {
 		padding: 10px 24px 24px;
 		overflow: auto;
 	}
-	/* iOS close button: a grey disc with a small cross. */
 	.close {
-		position: absolute;
-		top: 14px;
-		right: 14px;
 		display: grid;
 		place-items: center;
-		width: 30px;
-		height: 30px;
+		flex: none;
+		width: 32px;
+		height: 32px;
 		border: 0;
-		border-radius: 50%;
-		background: rgba(118, 118, 128, 0.12);
-		color: #8e8e93;
+		border-radius: var(--radius-control);
+		background: transparent;
+		color: var(--color-text);
 		cursor: pointer;
-		transition: background-color var(--dur-1) var(--ease);
 	}
 	.close:hover {
-		background: rgba(118, 118, 128, 0.2);
-		color: var(--color-text-muted);
-	}
-	.close:active {
-		background: rgba(118, 118, 128, 0.28);
+		background: var(--c-hover);
 	}
 	.close svg {
-		width: 11px;
-		height: 11px;
+		width: 14px;
+		height: 14px;
 		stroke: currentColor;
-		stroke-width: 2.4;
+		stroke-width: 1.4;
 		stroke-linecap: round;
 	}
 	@media (max-width: 599px) {
@@ -136,7 +125,7 @@
 			animation-name: sheet-up;
 		}
 		header {
-			padding: 14px 52px 4px;
+			padding: 12px 10px 4px 18px;
 		}
 		.body {
 			padding: 8px 18px 20px;

@@ -128,22 +128,22 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		height: 36px;
-		padding: 0 8px 0 3px;
+		height: 48px;
+		padding: 0 10px;
 		border: 0;
-		border-radius: var(--radius-pill);
 		background: transparent;
 		color: var(--topbar-ink);
 		text-align: left;
 		cursor: pointer;
-		transition: background-color var(--dur-1) var(--ease);
 	}
 	.trigger:hover,
 	.trigger[aria-expanded='true'] {
 		background: var(--topbar-hover);
 	}
-	.trigger:active {
-		background: var(--press);
+	.trigger .avatar {
+		width: 28px;
+		height: 28px;
+		font-size: 0.75rem;
 	}
 	.who {
 		display: flex;
@@ -176,74 +176,68 @@
 		.caret {
 			display: none;
 		}
-		.trigger {
-			padding: 0 3px;
-		}
 	}
 
-	/* A macOS menu: frosted, 12px corners, the hovered item fills with the accent. */
 	.menu {
 		position: absolute;
-		top: calc(100% + 6px);
+		top: 100%;
 		right: 0;
 		z-index: var(--z-dropdown);
-		min-width: 240px;
-		padding: 5px;
-		border-radius: var(--radius-md);
-		border: 1px solid var(--c-border);
+		width: 260px;
+		padding: 4px 0;
 		background: var(--c-elevated);
+		box-shadow: var(--shadow-lg);
+		color: var(--color-text);
 		transform-origin: top right;
 	}
 	.head {
-		display: flex;
-		flex-direction: column;
-		padding: 7px 10px 9px;
-		margin-bottom: 5px;
+		display: grid;
+		gap: 2px;
+		margin-bottom: 4px;
+		padding: 12px 16px;
 		border-bottom: 1px solid var(--c-border);
-		line-height: 1.35;
 	}
 	.head strong {
-		font-size: 0.9375rem;
 		font-weight: 600;
 	}
 	.head span {
-		font-size: 0.8125rem;
 		color: var(--color-text-muted);
+		font-size: 0.75rem;
 	}
 	[role='menuitem'] {
 		display: flex;
 		align-items: center;
-		gap: 9px;
+		gap: 12px;
 		width: 100%;
-		height: 30px;
-		padding: 0 10px;
+		height: 36px;
+		padding: 0 16px;
 		border: 0;
-		border-radius: 6px;
 		background: transparent;
 		color: var(--color-text);
-		font-size: 0.875rem;
 		text-align: left;
 		text-decoration: none;
-		cursor: default;
+		cursor: pointer;
 	}
 	[role='menuitem']:hover,
 	[role='menuitem']:focus-visible {
-		background: var(--primary);
-		color: #fff;
+		background: var(--c-hover);
 		text-decoration: none;
-		outline: none;
 	}
-	[role='menuitem']:hover svg,
-	[role='menuitem']:focus-visible svg {
-		stroke: #fff;
+	[role='menuitem']:focus-visible {
+		outline-color: var(--focus-ring);
 	}
 	[role='menuitem'] svg {
 		width: 16px;
 		height: 16px;
 		fill: none;
-		stroke: var(--color-text-muted);
+		stroke: var(--primary-ink);
 		stroke-width: 1.6;
 		stroke-linecap: round;
 		stroke-linejoin: round;
+	}
+	@media (pointer: coarse) {
+		[role='menuitem'] {
+			height: 44px;
+		}
 	}
 </style>

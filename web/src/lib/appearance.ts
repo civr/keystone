@@ -22,6 +22,12 @@ export function readTheme(): Theme {
 	}
 }
 
+/** Whether the page is dark now: the choice made here, else the system's. */
+export function isDark(): boolean {
+	const t = readTheme();
+	return t === 'dark' || (t === 'system' && typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches);
+}
+
 export function applyTheme(t: Theme): void {
 	try {
 		if (t === 'system') localStorage.removeItem(KEY);

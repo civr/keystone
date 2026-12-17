@@ -111,15 +111,13 @@
 <style>
 	.head h1 {
 		margin: 4px 0 18px;
-		font-size: 1.75rem;
+		font-size: 1.5rem;
 	}
 	.banner {
 		display: flex;
 		gap: 10px;
 		align-items: flex-start;
-		margin: 12px 0 0;
-		font-size: 0.875rem;
-		margin-bottom: 4px;
+		margin: 0 0 16px;
 	}
 	.banner p {
 		margin: 0;
@@ -197,7 +195,7 @@
 	}
 	.state-title {
 		color: var(--color-text);
-		font-size: 1.0625rem;
+		font-size: 1rem;
 		font-weight: 600;
 	}
 	.surface + :global(.grid),
