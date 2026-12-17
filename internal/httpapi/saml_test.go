@@ -244,3 +244,43 @@ func TestSAMLIdPInitiated(t *testing.T) {
 		t.Fatalf("idp-initiated: %v", err)
 	}
 }
+
+// PAN-OS names its entity ID and ACS with :443, and the browser posts there.
+func TestSAMLPaloAlto(t *testing.T) {
+	t.Parallel()
+	const sp = "https://fw.home.lan:443/SAML20/SP"
+	_, c := adminClient(t, "192.168.1.20")
+	c.must("POST", "/api/apps", map[string]any{
+		"name": "Palo Alto", "url": "https://fw.home.lan", "color": "#FA582D", "protocol": "saml",
+		"config": map[string]any{"account": map[string]any{"username": "thijs"}, "saml": map[string]any{"entity_id": sp, "acs_url": sp + "/ACS"}},
+	}, 201)
+	p := testSP(t, c)
+	acs, _ := url.Parse(sp + "/ACS")
+	p.EntityID, p.AcsURL = sp, *acs
+	path, id := redirectRequest(t, p)
+	w := c.must("GET", path, nil, 200)
+	if csp := w.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "form-action https://fw.home.lan:443;") {
+		t.Fatalf("csp = %q", csp)
+	}
+	m := formRe.FindStringSubmatch(w.Body.String())
+	if m == nil || m[1] != sp+"/ACS" {
+		t.Fatalf("form = %v", m)
+	}
+	r := httptest.NewRequest("POST", sp+"/ACS", strings.NewReader(url.Values{"SAMLResponse": {html.UnescapeString(m[2])}}.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if err := r.ParseForm(); err != nil {
+		t.Fatal(err)
+	}
+	as, err := p.ParseResponse(r, []string{id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, st := range as.AttributeStatements {
+		for _, a := range st.Attributes {
+			if a.Name == "username" && len(a.Values) == 1 && a.Values[0].Value == "thijs" {
+				return // PAN-OS reads the administrator from this attribute.
+			}
+		}
+	}
+	t.Fatal("no username attribute")
+}

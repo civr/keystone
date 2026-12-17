@@ -2,14 +2,15 @@ import type { ProtocolForm } from './protocols';
 
 /**
  * Ready-made app settings: pick one, enter the app's address, and the
- * protocol, redirect URIs and tile address follow. `hint` says what to do
- * in the app itself.
+ * protocol, redirect URIs and tile address follow. `hint` says what it
+ * does; `steps` what to do in the app itself, shown once the app is saved.
  */
 export interface AppTemplate {
 	id: string;
 	name: string;
 	color: string;
 	hint: string;
+	steps?: string[];
 	/** The tile's address from the app's base address. */
 	tile?: (base: string) => string;
 	apply: (base: string, f: ProtocolForm) => void;
@@ -28,6 +29,26 @@ const oidc = (redirect: (b: string) => string) => (base: string, f: ProtocolForm
 	f.oidc.redirect_uris = redirect(base);
 };
 
+/** Radarr 7, Sonarr 5 and later have their own OpenID Connect sign-in. */
+const arr = (id: string, name: string, color: string, since: number): AppTemplate => ({
+	id,
+	name,
+	color,
+	hint: `For ${name} ${since} or newer, opened over https. Older: choose “Vault” under Sign-in and press “Find automatically”.`,
+	steps: [
+		'Fill in “E-mail address” under “Owner’s account in the app” above and save. This is the one person who may sign in.',
+		`In ${name}: Settings › General › Security. Authentication: OIDC. Authentication Required: Enabled.`,
+		'OIDC Authority is the issuer below. Copy the client ID and secret too, and keep the scopes as they are.',
+		'OIDC User is the same e-mail address. Save and restart.',
+		'Phone apps and other tools keep using the API key.'
+	],
+	apply: (b, f) => {
+		f.protocol = 'oidc';
+		f.oidc.redirect_uris = `${b}/signin-oidc`;
+		f.oidc.logout_uris = `${b}/signout-callback-oidc`;
+	}
+});
+
 export const TEMPLATES: AppTemplate[] = [
 	{
 		id: 'app',
@@ -44,19 +65,70 @@ export const TEMPLATES: AppTemplate[] = [
 		id: 'jellyfin',
 		name: 'Jellyfin',
 		color: '#00a4dc',
-		hint: 'In Jellyfin install the SSO Authentication plugin and add an OID provider named “keystone” with the client ID and secret shown after saving.',
-		tile: (b) => `${b}/sso/OID/start/keystone`,
-		apply: oidc((b) => `${b}/sso/OID/redirect/keystone`)
+		hint: 'Sign in to Jellyfin with your Keystone username and password, on the TV and phone apps too.',
+		steps: [
+			'In Jellyfin: Dashboard › Plugins. Install “LDAP Authentication” and restart.',
+			'LDAP server and port: the server below. Turn on Secure LDAP and Skip SSL verification (Keystone signs its own certificate).',
+			'Bind user and base DN: the values below, with the bind password.',
+			'Search filter (objectClass=inetOrgPerson), search attributes uid, uid attribute uid, username attribute uid.',
+			'Keep one local Jellyfin administrator, for when Keystone is down.'
+		],
+		apply: (_b, f) => {
+			f.protocol = 'ldap';
+			f.ldap.slug = 'jellyfin';
+		}
+	},
+	arr('radarr', 'Radarr', '#ffc230', 7),
+	arr('sonarr', 'Sonarr', '#35c5f4', 5),
+	{
+		id: 'sabnzbd',
+		name: 'SABnzbd',
+		color: '#f5a623',
+		hint: 'SABnzbd has no single sign-on, so Keystone fills in its login. Fill in its username and password below. Keystone and SABnzbd must share a domain and both use https.',
+		apply: (b, f) => {
+			f.protocol = 'vault';
+			f.vault.mode = 'form';
+			f.vault.login_url = `${b}/login/`;
+		}
 	},
 	{
 		id: 'homeassistant',
 		name: 'Home Assistant',
 		color: '#18bcf2',
-		hint: 'Put Home Assistant behind your reverse proxy with forward auth to keystone-gate (README › Gate); its apps keep working through the exceptions.',
+		hint: 'Uses the “OpenID Connect/SSO” integration from HACS. The phone app works with it as well.',
+		steps: [
+			'In HACS install “OpenID Connect/SSO Authentication” (christiaangoossens/hass-oidc-auth) and restart Home Assistant.',
+			'Settings › Devices & services › Add integration. Enter the client ID and discovery address below; there is no secret.',
+			'To keep your own Home Assistant user, turn on automatic user linking, sign in once, and turn it off again. The usernames must match.',
+			'New people in the Keystone group “admins” become administrators.',
+			'Keep the normal Home Assistant login, for when Keystone is down.'
+		],
+		tile: (b) => `${b}/auth/oidc/welcome`,
 		apply: (b, f) => {
-			f.protocol = 'gate';
-			f.gate.host = host(b);
-			f.gate.bypass = '/api/\n/auth/token';
+			f.protocol = 'oidc';
+			f.oidc.public = true;
+			f.oidc.redirect_uris = `${b}/auth/oidc/callback`;
+		}
+	},
+	{
+		id: 'paloalto',
+		name: 'Palo Alto',
+		color: '#fa582d',
+		hint: 'Administrators sign in to the firewall’s web page with Keystone (SAML). SSH keeps its own login.',
+		steps: [
+			'Keep a local administrator with its own password. Without it you are locked out when Keystone is down.',
+			'Download the IdP metadata below. On the firewall: Device › Server Profiles › SAML Identity Provider › Import. Turn off “Validate Identity Provider Certificate”, as Keystone signs its own.',
+			'Device › Authentication Profile › Add: type SAML, that server profile, username attribute “username”. Under Advanced allow your users.',
+			'Device › Administrators › Add: the same username as in Keystone, with this authentication profile. Commit.',
+			'On the firewall’s login page choose “Use Single Sign-On”. The clocks may differ by at most a minute.',
+			'After replacing the SAML key in Keystone, import the metadata again.'
+		],
+		apply: (b, f) => {
+			// PAN-OS names itself with the port, also when it is the default one.
+			const sp = `https://${host(b)}:443/SAML20/SP`;
+			f.protocol = 'saml';
+			f.saml.entity_id = sp;
+			f.saml.acs_url = `${sp}/ACS`;
 		}
 	},
 	{

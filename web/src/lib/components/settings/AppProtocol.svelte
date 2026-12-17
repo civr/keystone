@@ -12,6 +12,7 @@
 		form = $bindable(),
 		vault = $bindable(),
 		secret = $bindable(''),
+		steps,
 		app,
 		name,
 		appUrl = '',
@@ -22,6 +23,8 @@
 		vault: { username: string; password: string; hasPassword: boolean };
 		/** A client secret or bind password just made; shown this once. */
 		secret?: string;
+		/** What to do in the app itself, for the template just used. */
+		steps?: string[];
 		app: App | null;
 		name: string;
 		/** The tile's address, where the login form is looked for first. */
@@ -490,6 +493,14 @@
 
 {#if info.length || ((form.protocol === 'oidc' || form.protocol === 'ldap') && app?.protocol === form.protocol)}
 	<div id="app-conn" class="field">
+		{#if steps}
+			<div class="notice">
+				<strong>Now set up the app</strong>
+				<ol class="steps">
+					{#each steps as step}<li>{step}</li>{/each}
+				</ol>
+			</div>
+		{/if}
 		<span class="field-label">For the app’s settings</span>
 		<dl class="conn">
 			{#each info as row}
@@ -565,6 +576,12 @@
 	.account {
 		display: grid;
 		gap: 8px;
+	}
+	.steps {
+		display: grid;
+		gap: 6px;
+		margin: 8px 0 0;
+		padding-left: 20px;
 	}
 	details {
 		display: grid;

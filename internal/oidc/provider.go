@@ -107,7 +107,8 @@ func ParseAuthorize(q url.Values, list []apps.App) (AuthRequest, *Error) {
 	if (ar.Challenge != "" || !a.Config.OIDC.NoPKCE) && (q.Get("code_challenge_method") != "S256" || len(ar.Challenge) != 43) {
 		return fail("invalid_request", "PKCE with code_challenge_method=S256 is required.")
 	}
-	if len(ar.State) > 1024 || len(ar.Nonce) > 1024 {
+	// ASP.NET apps (Radarr, Sonarr) keep the whole return address in state.
+	if len(ar.State) > 4096 || len(ar.Nonce) > 1024 {
 		return fail("invalid_request", "state or nonce is too long.")
 	}
 	// Sessions are checked before this point, so prompt=none needs nothing

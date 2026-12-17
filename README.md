@@ -125,6 +125,33 @@ tile address `https://nimbus.<domain>/api/auth/sso/redirect`; then create a clie
 In Nimbus: *Settings › SSO*, provider **OpenID Connect**, issuer `https://keystone.<domain>`, plus the
 client ID and secret from Keystone. PKCE is required; Nimbus uses it automatically.
 
+### Radarr 7 and Sonarr 5 (OpenID Connect)
+
+Use the template. In the app: *Settings › General › Security*, authentication **OIDC**, authority
+`https://keystone.<domain>` (https is required), client ID and secret. They allow exactly one person, matched on
+*OIDC User*: the e-mail address you enter under *Owner's account in the app*. Redirect URI
+`https://radarr.<domain>/signin-oidc`, after signing out `https://radarr.<domain>/signout-callback-oidc`. If a setting
+is missing they fall back to their own login page. Older versions: protocol **Vault** and *Find automatically*.
+
+### SABnzbd (vault)
+
+SABnzbd has no single sign-on; the tile fills in its login form. Since 5.2 its session cookie is `SameSite=Strict`, so
+this only works when Keystone and SABnzbd share a domain (`keystone.<domain>`, `sabnzbd.<domain>`) and both use https.
+Behind a reverse proxy, list the proxy under *Config › Special › xff_trusted_hosts*.
+
+### Palo Alto firewall (SAML)
+
+Use the template: entity ID `https://<firewall>:443/SAML20/SP`, ACS URL `https://<firewall>:443/SAML20/SP/ACS`; the
+port is part of both. On the firewall:
+
+1. Keep a local administrator with its own password, for when Keystone is down.
+2. *Device › Server Profiles › SAML Identity Provider › Import* `https://keystone.<domain>/saml/metadata`, with
+   *Validate Identity Provider Certificate* off (Keystone signs its own; the signature is still checked).
+3. *Device › Authentication Profile*: type SAML, username attribute `username`, and the allowed users under *Advanced*.
+4. *Device › Administrators*: the same username as in Keystone, with that profile. Commit.
+
+Sign in through *Use Single Sign-On*. SSH does not support SAML. Import the metadata again after replacing the SAML key.
+
 ### Jellyfin (LDAP)
 
 In Keystone: protocol **LDAP**, name `jellyfin`, create a bind password. In the Jellyfin LDAP plugin:
@@ -141,7 +168,16 @@ keystone-ldap has its own self-signed certificate (download it under *Settings �
 Trust it in Jellyfin or turn on *Skip SSL verification*. Your password is checked on every login (against
 AD if you use it); if AD is unreachable, signing in to Jellyfin stops working for a while.
 
+### Home Assistant (OpenID Connect)
+
+Use the template with the [OpenID Connect/SSO](https://github.com/christiaangoossens/hass-oidc-auth) integration from
+HACS: client ID and discovery address, no secret. Its defaults match Keystone: `groups` is sent, and new people in
+`admins` become administrators. Automatic user linking gives whoever has the same username that Home Assistant user, so
+turn it on only to link your own account.
+
 ### Home Assistant (gate)
+
+The alternative without that integration.
 
 In Keystone: protocol **Gate**, hostname `ha.<domain>`, exceptions via the *Home Assistant* suggestion
 (the phone app uses its own tokens). Your reverse proxy asks `keystone-gate` (port 8081) on every request

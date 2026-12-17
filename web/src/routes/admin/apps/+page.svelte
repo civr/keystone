@@ -169,7 +169,8 @@
 		form.color = t.color;
 	}
 	$effect(() => {
-		if (!template) return;
+		// Once saved, what the person changed stays.
+		if (!template || editing) return;
 		const b = base.trim().replace(/\/+$/, '');
 		if (!/^https?:\/\/[^/]+/.test(b)) return;
 		template.apply(b, proto);
@@ -531,7 +532,7 @@
 			</fieldset>
 		{/if}
 
-		<AppProtocol bind:form={proto} bind:vault bind:secret app={editing} name={form.name} appUrl={form.url} errors={protoErrors} />
+		<AppProtocol bind:form={proto} bind:vault bind:secret steps={template?.steps} app={editing} name={form.name} appUrl={form.url} errors={protoErrors} />
 
 		{#if formError}<p class="error" role="alert">{formError}</p>{/if}
 

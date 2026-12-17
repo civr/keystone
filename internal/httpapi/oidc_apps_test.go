@@ -189,3 +189,35 @@ func TestOIDCLogout(t *testing.T) {
 		t.Fatalf("location = %q, alive = %v", w.Header().Get("Location"), alive())
 	}
 }
+
+// Radarr and Sonarr know their one user by a verified e-mail address, and
+// ASP.NET sends a state well over a kilobyte for a long return address.
+func TestOIDCRadarr(t *testing.T) {
+	t.Parallel()
+	f := newOIDC(t)
+	in := oidcInput()
+	in["config"].(map[string]any)["account"] = map[string]any{"email": "thijs@home.example"}
+	f.c.must("PUT", "/api/apps/"+f.appID, in, 200)
+	state := strings.Repeat("s", 3000)
+	loc, _ := url.Parse(f.c.must("GET", f.authorizeURL(func(q url.Values) { q.Set("state", state) }), nil, 302).Header().Get("Location"))
+	if loc.Query().Get("state") != state {
+		t.Fatalf("state lost: %.80s", loc)
+	}
+	var tr struct {
+		Access string `json:"access_token"`
+	}
+	body(t, f.exchange(loc.Query().Get("code"), verifier).Body, &tr)
+	r := httptest.NewRequest("GET", "/oidc/userinfo", nil)
+	r.Host, r.RemoteAddr = setupHost, "192.168.1.30:5000"
+	r.Header.Set("Authorization", "Bearer "+tr.Access)
+	w := httptest.NewRecorder()
+	f.l.h.ServeHTTP(w, r)
+	var u struct {
+		Email    string `json:"email"`
+		Verified bool   `json:"email_verified"`
+	}
+	body(t, w.Body, &u)
+	if u.Email != "thijs@home.example" || !u.Verified {
+		t.Fatalf("userinfo = %+v", u)
+	}
+}
