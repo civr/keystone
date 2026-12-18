@@ -12,6 +12,7 @@
 	import { TEMPLATES, type AppTemplate } from '$lib/appTemplates';
 	import AppProtocol from '$lib/components/settings/AppProtocol.svelte';
 	import { protocolError, protocolForm, protocolPayload, type ProtocolForm } from '$lib/protocols';
+	import { checkTargets, oidcChecks, type AppCheck } from '$lib/appCheck';
 
 	const COLORS = ['#007aff', '#5856d6', '#af52de', '#ff2d55', '#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#30b0c7', '#8e8e93'];
 
@@ -131,6 +132,25 @@
 	let formError = $state('');
 	let saving = $state(false);
 	let confirmDelete = $state(false);
+
+	// Connection test: run by hand, and before saving a new address or sign-in.
+	let checks = $state<AppCheck[] | null>(null);
+	let checking = $state(false);
+	let saveAnyway = $state(false);
+	async function runCheck(): Promise<AppCheck[]> {
+		checking = true;
+		try {
+			const disc = await fetch('/.well-known/openid-configuration').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+			const found = await api
+				.send<{ checks: AppCheck[] }>('POST', '/apps/check', { targets: checkTargets(form.url, proto) })
+				.then((r) => r.checks)
+				.catch((e) => [{ label: 'Test', state: 'fail' as const, detail: e instanceof ApiError ? e.message : 'The test could not run.' }]);
+			checks = [...found, ...oidcChecks(disc?.issuer ?? location.origin, form.url, proto)];
+			return checks;
+		} finally {
+			checking = false;
+		}
+	}
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let proto = $state<ProtocolForm>(protocolForm(null));
 	let protoErrors = $state<Record<string, string>>({});
@@ -192,6 +212,8 @@
 			: { name: '', url: 'https://', color: COLORS[(apps?.length ?? 0) % COLORS.length], icon: null };
 		fieldErrors = {};
 		formError = '';
+		checks = null;
+		saveAnyway = false;
 		confirmDelete = false;
 		sheetOpen = true;
 	}
@@ -242,6 +264,17 @@
 		const pbad = protocolError(proto);
 		protoErrors = pbad ? { [pbad.field]: pbad.message } : {};
 		if (pbad) return void document.getElementById(pbad.field)?.focus();
+		// A new address or another way of signing in is tested first; a failure asks once more.
+		const changed = !editing || editing.url !== form.url.trim() || editing.protocol !== proto.protocol || (editing.config?.vault?.mode ?? 'copy') !== proto.vault.mode;
+		if (changed && !saveAnyway) {
+			const res = await runCheck();
+			if (res.some((c) => c.state === 'fail')) {
+				saveAnyway = true;
+				formError = 'Keystone can’t reach the app, so this won’t work yet. Fix the address, or save anyway.';
+				return void tick().then(() => document.querySelector('.checks')?.scrollIntoView({ block: 'nearest' }));
+			}
+		}
+		saveAnyway = false;
 		saving = true;
 		// A new app without an icon gets the one it offers itself, if any.
 		if (!editing && !form.icon) await fetchIcon(true);
@@ -408,7 +441,7 @@
 {/if}
 <p class="visually-hidden" role="status" aria-live="polite">{announce}</p>
 
-<Sheet bind:open={sheetOpen} title={editing ? 'Edit app' : 'New app'}>
+<Sheet wide bind:open={sheetOpen} title={editing ? 'Edit app' : 'New app'}>
 	<form class="form" onsubmit={saveApp} novalidate>
 		{#if !editing}
 			<div class="field">
@@ -429,114 +462,133 @@
 				{/if}
 			</div>
 		{/if}
-		<div class="preview">
-			{@render tile(form.name || '?', form.color, form.icon, 48)}
-			<span class="preview-name">{form.name.trim() || 'Name'}</span>
-		</div>
-
-		<label class="field">
-			<span>Name</span>
-			<input
-				id="app-name"
-				class="input"
-				maxlength="40"
-				placeholder="Jellyfin"
-				aria-invalid={fieldErrors.name ? 'true' : undefined}
-				bind:value={form.name}
-			/>
-			{#if fieldErrors.name}<small class="field-error" role="alert">{fieldErrors.name}</small>{/if}
-		</label>
-		<label class="field">
-			<span>Address</span>
-			<input
-				id="app-url"
-				class="input"
-				type="url"
-				inputmode="url"
-				autocapitalize="none"
-				spellcheck="false"
-				placeholder="https://jellyfin.home.lan"
-				aria-invalid={fieldErrors.url ? 'true' : undefined}
-				bind:value={form.url}
-			/>
-			{#if fieldErrors.url}<small class="field-error" role="alert">{fieldErrors.url}</small>{/if}
-		</label>
-
-		<fieldset class="field">
-			<legend class="field-label">Colour</legend>
-			<div class="swatches">
-				{#each COLORS as c}
-					<label class="swatch" style:--c={c} title={c}>
-						<input type="radio" name="color" value={c} bind:group={form.color} aria-label="Colour {c}" />
-					</label>
-				{/each}
-				<label class="swatch custom" title="Custom colour" style:--c={COLORS.includes(form.color) ? 'transparent' : form.color}>
-					<input id="app-color" type="color" bind:value={form.color} aria-label="Custom colour" />
-				</label>
-			</div>
-			{#if fieldErrors.color}<small class="field-error" role="alert">{fieldErrors.color}</small>{/if}
-		</fieldset>
-
-		<div class="field">
-			<span class="field-label">Icon</span>
-			<div class="icon-row">
-				<button type="button" class="btn btn-secondary btn-sm" onclick={() => fetchIcon()} disabled={fetchingIcon}>
-					{#if fetchingIcon}<span class="spinner" aria-hidden="true"></span>{/if}
-					Fetch from the app
-				</button>
-				<button type="button" class="btn btn-secondary btn-sm" onclick={() => fileInput?.click()}>
-					{form.icon ? 'Other file' : 'Choose file'}
-				</button>
-				{#if form.icon}
-					<button type="button" class="btn btn-secondary btn-sm danger-ink" onclick={() => (form.icon = null)}>Remove icon</button>
-				{/if}
-				<input
-					id="app-icon"
-					class="visually-hidden"
-					type="file"
-					accept={ICON_TYPES.join(',')}
-					bind:this={fileInput}
-					onchange={pickIcon}
-					tabindex="-1"
-				/>
-			</div>
-			{#if fieldErrors.icon}
-				<small class="field-error" role="alert">{fieldErrors.icon}</small>
-			{:else}
-				<small>Keystone fetches the app’s own icon when you add an app. Or choose a PNG, SVG or WebP (at most 64 kB).</small>
-			{/if}
-		</div>
-
-		{#if people.length > 1}
-			<fieldset class="field">
-				<legend class="field-label">Who can use it</legend>
-				<div class="segmented">
-					<label><input type="radio" checked={access === null} onchange={() => (access = null)} /><span>Everyone</span></label>
-					<label><input type="radio" checked={access !== null} onchange={() => (access = ['owner'])} /><span>Only…</span></label>
+		<div class="cols">
+			<div class="col">
+				<div class="preview">
+					{@render tile(form.name || '?', form.color, form.icon, 48)}
+					<span class="preview-name">{form.name.trim() || 'Name'}</span>
 				</div>
-				{#if access !== null}
-					<div class="people">
-						{#each people as p (p.id)}
-							<label class="check">
-								<input
-									type="checkbox"
-									checked={access.includes(p.id)}
-									onchange={(e) =>
-										(access = e.currentTarget.checked ? [...(access ?? []), p.id] : (access ?? []).filter((x) => x !== p.id))}
-								/>
-								<span>{p.label}{#if p.group}<small>Group</small>{/if}</span>
+
+				<label class="field">
+					<span>Name</span>
+					<input
+						id="app-name"
+						class="input"
+						maxlength="40"
+						placeholder="Jellyfin"
+						aria-invalid={fieldErrors.name ? 'true' : undefined}
+						bind:value={form.name}
+					/>
+					{#if fieldErrors.name}<small class="field-error" role="alert">{fieldErrors.name}</small>{/if}
+				</label>
+				<label class="field">
+					<span>Address</span>
+					<input
+						id="app-url"
+						class="input"
+						type="url"
+						inputmode="url"
+						autocapitalize="none"
+						spellcheck="false"
+						placeholder="https://jellyfin.home.lan"
+						aria-invalid={fieldErrors.url ? 'true' : undefined}
+						bind:value={form.url}
+					/>
+					{#if fieldErrors.url}<small class="field-error" role="alert">{fieldErrors.url}</small>{/if}
+				</label>
+
+				<fieldset class="field">
+					<legend class="field-label">Colour</legend>
+					<div class="swatches">
+						{#each COLORS as c}
+							<label class="swatch" style:--c={c} title={c}>
+								<input type="radio" name="color" value={c} bind:group={form.color} aria-label="Colour {c}" />
 							</label>
 						{/each}
+						<label class="swatch custom" title="Custom colour" style:--c={COLORS.includes(form.color) ? 'transparent' : form.color}>
+							<input id="app-color" type="color" bind:value={form.color} aria-label="Custom colour" />
+						</label>
 					</div>
-				{/if}
-			</fieldset>
-		{/if}
+					{#if fieldErrors.color}<small class="field-error" role="alert">{fieldErrors.color}</small>{/if}
+				</fieldset>
 
-		<AppProtocol bind:form={proto} bind:vault bind:secret steps={template?.steps} app={editing} name={form.name} appUrl={form.url} errors={protoErrors} />
+				<div class="field">
+					<span class="field-label">Icon</span>
+					<div class="icon-row">
+						<button type="button" class="btn btn-secondary btn-sm" onclick={() => fetchIcon()} disabled={fetchingIcon}>
+							{#if fetchingIcon}<span class="spinner" aria-hidden="true"></span>{/if}
+							Fetch from the app
+						</button>
+						<button type="button" class="btn btn-secondary btn-sm" onclick={() => fileInput?.click()}>
+							{form.icon ? 'Other file' : 'Choose file'}
+						</button>
+						{#if form.icon}
+							<button type="button" class="btn btn-secondary btn-sm danger-ink" onclick={() => (form.icon = null)}>Remove icon</button>
+						{/if}
+						<input
+							id="app-icon"
+							class="visually-hidden"
+							type="file"
+							accept={ICON_TYPES.join(',')}
+							bind:this={fileInput}
+							onchange={pickIcon}
+							tabindex="-1"
+						/>
+					</div>
+					{#if fieldErrors.icon}
+						<small class="field-error" role="alert">{fieldErrors.icon}</small>
+					{:else}
+						<small>Keystone fetches the app’s own icon when you add an app. Or choose a PNG, SVG or WebP (at most 64 kB).</small>
+					{/if}
+				</div>
+
+				{#if people.length > 1}
+					<fieldset class="field">
+						<legend class="field-label">Who can use it</legend>
+						<div class="segmented">
+							<label><input type="radio" checked={access === null} onchange={() => (access = null)} /><span>Everyone</span></label>
+							<label><input type="radio" checked={access !== null} onchange={() => (access = ['owner'])} /><span>Only…</span></label>
+						</div>
+						{#if access !== null}
+							<div class="people">
+								{#each people as p (p.id)}
+									<label class="check">
+										<input
+											type="checkbox"
+											checked={access.includes(p.id)}
+											onchange={(e) =>
+												(access = e.currentTarget.checked ? [...(access ?? []), p.id] : (access ?? []).filter((x) => x !== p.id))}
+										/>
+										<span>{p.label}{#if p.group}<small>Group</small>{/if}</span>
+									</label>
+								{/each}
+							</div>
+						{/if}
+					</fieldset>
+				{/if}
+
+			</div>
+			<div class="col">
+				<AppProtocol bind:form={proto} bind:vault bind:secret steps={template?.steps} app={editing} name={form.name} appUrl={form.url} errors={protoErrors} />
+			</div>
+		</div>
 
 		{#if formError}<p class="error" role="alert">{formError}</p>{/if}
 
+		{#if checks}
+			<ul class="checks" aria-label="Connection test">
+				{#each checks as c, i (i)}
+					<li class={c.state}>
+						<span class="mark" aria-hidden="true">{c.state === 'ok' ? '✓' : c.state === 'warn' ? '!' : '✕'}</span>
+						<span><strong>{c.label}</strong> {c.detail}</span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 		<div class="sheet-actions">
+			<button type="button" class="btn btn-secondary test" onclick={runCheck} disabled={checking || !form.url.trim()}>
+				{#if checking}<span class="spinner" aria-hidden="true"></span>{/if}Test connection
+			</button>
 			{#if editing}
 				<button type="button" class="btn {confirmDelete ? 'btn-danger' : 'btn-secondary danger-ink'}" onclick={deleteApp} disabled={saving}>
 					{confirmDelete ? 'Delete for good?' : 'Delete'}
@@ -544,13 +596,59 @@
 			{/if}
 			<button class="btn btn-primary" disabled={saving}>
 				{#if saving}<span class="spinner" aria-hidden="true"></span>{/if}
-				{editing ? 'Save' : 'Add'}
+				{saveAnyway ? (editing ? 'Save anyway' : 'Add anyway') : editing ? 'Save' : 'Add'}
 			</button>
 		</div>
 	</form>
 </Sheet>
 
 <style>
+	.checks {
+		display: grid;
+		gap: 6px;
+		margin: 0;
+		padding: 12px 14px;
+		list-style: none;
+		border-radius: var(--radius, 8px);
+		background: var(--c-bg-sunken);
+		font-size: 0.875rem;
+	}
+	.checks li {
+		display: flex;
+		gap: 8px;
+		align-items: baseline;
+	}
+	.checks .mark {
+		flex: none;
+		width: 1.2em;
+		font-weight: 700;
+		text-align: center;
+	}
+	.checks .ok .mark {
+		color: var(--color-success-text);
+	}
+	.checks .warn .mark {
+		color: var(--color-warning-text);
+	}
+	.checks .fail .mark {
+		color: var(--color-danger-text);
+	}
+	.test {
+		margin-right: auto;
+	}
+	/* Wide screens: the app on the left, how it signs in on the right. */
+	.cols,
+	.col {
+		display: grid;
+		gap: 14px;
+		align-content: start;
+	}
+	@media (min-width: 900px) {
+		.cols {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+			column-gap: 32px;
+		}
+	}
 	.list {
 		margin: 0;
 		padding: 0;

@@ -4,11 +4,14 @@
 	let {
 		open = $bindable(false),
 		title,
+		wide = false,
 		onclose,
 		children
 	}: {
 		open?: boolean;
 		title: string;
+		/** Room for two columns on a wide screen. */
+		wide?: boolean;
 		/** Called once whenever the sheet closes (button, Esc, backdrop or open = false). */
 		onclose?: () => void;
 		children: Snippet;
@@ -30,7 +33,7 @@
 </script>
 
 <!-- A sheet: centred on wide screens, rising from the bottom edge on phones. -->
-<dialog bind:this={dialog} aria-labelledby={titleId} onclose={() => ((open = false), onclose?.())} onclick={onBackdrop}>
+<dialog class:wide bind:this={dialog} aria-labelledby={titleId} onclose={() => ((open = false), onclose?.())} onclick={onBackdrop}>
 	<div class="panel">
 		<header>
 			<h2 id={titleId}>{title}</h2>
@@ -54,6 +57,12 @@
 		max-height: none;
 		width: min(540px, 100vw - 32px);
 		overflow: visible;
+	}
+	dialog.wide {
+		width: min(1080px, 100vw - 32px);
+	}
+	dialog.wide .panel {
+		max-height: min(92dvh, 960px);
 	}
 	dialog::backdrop {
 		background: var(--scrim);

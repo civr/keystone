@@ -111,6 +111,24 @@ export const TEMPLATES: AppTemplate[] = [
 		}
 	},
 	{
+		id: 'proxmox',
+		name: 'Proxmox VE',
+		color: '#e57000',
+		hint: 'Proxmox signs you in with Keystone through an OpenID Connect realm. Use the address you open Proxmox with, port included (often :8006).',
+		steps: [
+			'Sign in to Proxmox as root@pam. Datacenter › Permissions › Realms › Add › OpenID Connect Server.',
+			'Issuer URL, Client ID and Client Key: copy them from below (the client secret is the key). Realm: keystone. Username claim: username. Turn on Autocreate Users.',
+			'Sign out, choose the realm “keystone” on the login page and sign in once. You have no rights yet.',
+			'As root@pam: Datacenter › Permissions › Add › User Permission. Path /, your user (for example thijs@keystone), role Administrator.',
+			'Keep root@pam with its own password, for when Keystone is down.'
+		],
+		apply: (b, f) => {
+			f.protocol = 'oidc';
+			// Proxmox sends the page's origin (with port, no path) as its redirect.
+			f.oidc.redirect_uris = URL.canParse(b) ? new URL(b).origin : b;
+		}
+	},
+	{
 		id: 'paloalto',
 		name: 'Palo Alto',
 		color: '#fa582d',
@@ -137,13 +155,6 @@ export const TEMPLATES: AppTemplate[] = [
 		color: '#f46800',
 		hint: 'In grafana.ini enable [auth.generic_oauth] with the client ID and secret, and the issuer’s authorize, token and userinfo addresses.',
 		apply: oidc((b) => `${b}/login/generic_oauth`)
-	},
-	{
-		id: 'proxmox',
-		name: 'Proxmox VE',
-		color: '#e57000',
-		hint: 'Datacenter › Permissions › Realms › Add › OpenID Connect: issuer is Keystone’s address, with the client ID and secret.',
-		apply: oidc((b) => b)
 	},
 	{
 		id: 'nextcloud',

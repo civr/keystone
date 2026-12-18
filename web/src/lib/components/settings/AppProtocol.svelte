@@ -263,6 +263,9 @@
 		<span>Tile signs in directly (IdP-initiated)<small>Off: the tile opens the address above and the app asks Keystone to sign you in.</small></span>
 	</label>
 {:else if form.protocol === 'oidc'}
+	{#if app?.protocol !== 'oidc'}
+		<p class="notice">Keystone’s issuer is <code>{issuer}</code>. The client ID and secret appear under “For the app’s settings” once you save.</p>
+	{/if}
 	<fieldset class="field">
 		<legend class="field-label">Kind of app</legend>
 		<div class="segmented">
@@ -273,12 +276,12 @@
 	</fieldset>
 	<label class="field">
 		<span>Redirect URIs</span>
-		<textarea id="config.oidc.redirect_uris" class="input mono" rows="2" spellcheck="false" autocapitalize="none" placeholder="https://nimbus.home.lan/api/auth/sso/callback" aria-invalid={errors['config.oidc.redirect_uris'] ? 'true' : undefined} bind:value={form.oidc.redirect_uris}></textarea>
-		{#if errors['config.oidc.redirect_uris']}<small class="field-error" role="alert">{errors['config.oidc.redirect_uris']}</small>{:else}<small>One per line, exactly as the app sends them.</small>{/if}
+		<textarea id="config.oidc.redirect_uris" class="input mono" rows="2" spellcheck="false" autocapitalize="none" placeholder="https://app.home.lan/callback" aria-invalid={errors['config.oidc.redirect_uris'] ? 'true' : undefined} bind:value={form.oidc.redirect_uris}></textarea>
+		{#if errors['config.oidc.redirect_uris']}<small class="field-error" role="alert">{errors['config.oidc.redirect_uris']}</small>{:else}<small>Where the app sends people back after signing in, one per line, exactly as the app sends it. The app’s single sign-on settings or documentation name it.</small>{/if}
 	</label>
 	<label class="field">
 		<span>After signing out</span>
-		<textarea id="config.oidc.logout_uris" class="input mono" rows="2" spellcheck="false" autocapitalize="none" placeholder="https://nimbus.home.lan/" aria-invalid={errors['config.oidc.logout_uris'] ? 'true' : undefined} bind:value={form.oidc.logout_uris}></textarea>
+		<textarea id="config.oidc.logout_uris" class="input mono" rows="2" spellcheck="false" autocapitalize="none" placeholder="https://app.home.lan/" aria-invalid={errors['config.oidc.logout_uris'] ? 'true' : undefined} bind:value={form.oidc.logout_uris}></textarea>
 		{#if errors['config.oidc.logout_uris']}<small class="field-error" role="alert">{errors['config.oidc.logout_uris']}</small>{:else}<small>Optional, one per line: where the app may send people after signing out of Keystone.</small>{/if}
 	</label>
 	{#if !form.oidc.public}
