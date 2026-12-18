@@ -54,7 +54,10 @@ func newEnv(t *testing.T, withValkey bool) *env {
 		d.Sessions = session.NewStore(rdb)
 		d.Limiter = session.NewLimiter(rdb)
 	}
-	return &env{deps: d, h: New(d)}
+	e := &env{deps: d, h: New(d)}
+	// The tests cover confirming again, which is off by default.
+	e.put(t, func(s *settings.Settings) { s.Login.StepUp = true })
+	return e
 }
 
 func (e *env) put(t *testing.T, mut func(*settings.Settings)) {

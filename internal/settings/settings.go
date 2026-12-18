@@ -41,7 +41,9 @@ type LoginSettings struct {
 	PasskeyRequired            bool   `json:"passkey_required"`
 	PasskeyOnlyOnTrustedDevice bool   `json:"passkey_only_on_trusted_device"`
 	UserVerification           string `json:"user_verification"`
-	StepUpMinutes              int    `json:"step_up_minutes"`
+	// StepUp makes admin changes ask to confirm again after StepUpMinutes; off, signing in is enough.
+	StepUp        bool `json:"step_up"`
+	StepUpMinutes int  `json:"step_up_minutes"`
 }
 
 type BruteForceSettings struct {

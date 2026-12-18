@@ -564,6 +564,9 @@ func TestStepUpRequired(t *testing.T) {
 	}
 	l.settings(t, func(s *settings.Settings) { s.Login.StepUpMinutes = 10 })
 	pc.must("POST", "/api/test/protected", nil, 200)
+	l.settings(t, func(s *settings.Settings) { s.Login.StepUp = false; s.Login.StepUpMinutes = 5 })
+	pc.must("POST", "/api/test/protected", nil, 200)
+	l.settings(t, func(s *settings.Settings) { s.Login.StepUp = true })
 	l.settings(t, func(s *settings.Settings) { s.Login.StepUpMinutes = 5 })
 
 	if w := c.do("POST", "/api/auth/stepup/finish", []byte(`{}`)); w.Code != http.StatusBadRequest || errCode(t, w) != "no_ceremony" {

@@ -152,7 +152,7 @@
 			<section class="group" aria-labelledby="g-{g.id}">
 				<h2 id="g-{g.id}">{g.title}</h2>
 				<div class="card">
-					{#each g.paths as p (p)}
+					{#each g.paths.filter((p) => !settingsMeta[p].shownIf || getPath(draft, settingsMeta[p].shownIf)) as p (p)}
 						<Field
 							path={p}
 							meta={settingsMeta[p]}

@@ -19,6 +19,7 @@ export interface Settings {
 		passkey_required: boolean;
 		passkey_only_on_trusted_device: boolean;
 		user_verification: string;
+		step_up: boolean;
 		step_up_minutes: number;
 	};
 	brute_force: {
@@ -56,6 +57,8 @@ export interface FieldMeta {
 	unit?: string;
 	options?: { value: string; label: string }[];
 	placeholder?: string;
+	/** Only shown while this on/off setting is on. */
+	shownIf?: string;
 	/**
 	 * True when changing old → new lowers security; saving then asks for
 	 * confirmation. (Method syntax: each rule takes its field's own value type.)
@@ -154,7 +157,14 @@ export const settingsMeta: Record<string, FieldMeta> = {
 		],
 		weakens: (o: string, n: string) => o === 'required' && n !== 'required'
 	},
+	'login.step_up': {
+		label: 'Confirm admin changes',
+		help: 'Off: signing in is enough. On: a change asks for your passkey or password again when your last confirmation is older than the time below.',
+		kind: 'bool',
+		weakens: turnedOff
+	},
 	'login.step_up_minutes': {
+		shownIf: 'login.step_up',
 		label: 'Confirm again after',
 		help: 'Changes in Settings ask you to confirm again when your last confirmation is older than this.',
 		kind: 'int',
@@ -451,6 +461,7 @@ export const securityGroups: SettingsGroup[] = [
 			'login.passkey_required',
 			'login.passkey_only_on_trusted_device',
 			'login.user_verification',
+			'login.step_up',
 			'login.step_up_minutes'
 		]
 	},

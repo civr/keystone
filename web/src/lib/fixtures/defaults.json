@@ -12,6 +12,7 @@
     "passkey_required": true,
     "passkey_only_on_trusted_device": true,
     "user_verification": "required",
+    "step_up": false,
     "step_up_minutes": 5
   },
   "brute_force": {
