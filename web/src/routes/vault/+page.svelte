@@ -5,7 +5,7 @@
 	import { api, ApiError, type Me } from '$lib/api';
 	import { pageTitle } from '$lib/brand.svelte';
 	import { copyText } from '$lib/copy';
-	import { safeHref } from '$lib/apps';
+	import { safeHref, type App } from '$lib/apps';
 	import { filterItems, kindOf, KINDS, strongPassword, type VaultItem, type VaultKind } from '$lib/vault';
 	import { toast } from '$lib/toast.svelte';
 	import AppShell from '$lib/components/AppShell.svelte';
@@ -26,13 +26,16 @@
 			loadError = e instanceof ApiError ? e.message : 'The vault could not be loaded.';
 		}
 	}
-	// Stop an app from signing you in with this item; it asks again next time.
-	async function unlink(appId: string, name: string) {
+	// Apps that sign each person in with an item from their own vault.
+	let personalApps = $state<App[]>([]);
+
+	// Link this item to an app, or (itemId '') stop; the app asks again next time.
+	async function link(appId: string, name: string, itemId: string) {
 		try {
-			await api.send('PUT', `/apps/${appId}/vault/item`, { item_id: '' });
+			await api.send('PUT', `/apps/${appId}/vault/item`, { item_id: itemId });
 			await load();
 			current = items?.find((i) => i.id === current?.id) ?? null;
-			toast(`${name} no longer uses this login`);
+			toast(itemId ? `${name} now signs you in with this login` : `${name} no longer uses this login`);
 		} catch (e) {
 			toast(e instanceof ApiError ? e.message : 'That did not work.', 'error');
 		}
@@ -41,6 +44,10 @@
 		api.get<Me>('/me').then((m) => (me = m), () => {});
 		load();
 		refreshStatus();
+		api.get<{ apps: App[] }>('/apps?mine=1').then(
+			(r) => (personalApps = r.apps.filter((a) => a.protocol === 'vault' && a.config?.vault?.personal)),
+			() => {}
+		);
 		api.get<{ providers: { id: string; name: string }[] }>('/vault/providers').then((r) => (providers = r.providers), () => {});
 	});
 
@@ -318,15 +325,31 @@
 				<p class="v note">{secret ? secret.note : '…'}</p>
 			</div>
 		{/if}
-		{#if it.apps?.length}
+		{#if it.apps?.length || (personalApps.length && it.kind === 'login' && it.has_password)}
+			{@const free = personalApps.filter((a) => !it.apps?.some((l) => l.id === a.id))}
 			<div class="fld loose">
 				<span class="k">signs you in to</span>
-				{#each it.apps as a (a.id)}
+				{#each it.apps ?? [] as a (a.id)}
 					<div class="v-row">
 						<span class="v">{a.name}</span>
-						<button type="button" class="btn btn-flat btn-sm" onclick={() => unlink(a.id, a.name)}>Stop</button>
+						<button type="button" class="btn btn-flat btn-sm" onclick={() => link(a.id, a.name, '')}>Stop</button>
 					</div>
 				{/each}
+				{#if free.length && it.kind === 'login' && it.has_password}
+					<select
+						class="input link-app"
+						aria-label="Use this login for an app"
+						value=""
+						onchange={(e) => {
+							const a = free.find((x) => x.id === e.currentTarget.value);
+							e.currentTarget.value = '';
+							if (a) link(a.id, a.name, it.id);
+						}}
+					>
+						<option value="" disabled>Use for an app…</option>
+						{#each free as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
+					</select>
+				{/if}
 			</div>
 		{/if}
 		<div class="fld loose">
@@ -555,6 +578,10 @@
 	.detail {
 		max-width: 680px;
 		padding: 32px 40px;
+	}
+	.link-app {
+		max-width: 260px;
+		margin-top: 4px;
 	}
 	.detail-head {
 		display: flex;
