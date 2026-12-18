@@ -395,15 +395,29 @@
 		</div>
 	{/if}
 {:else if form.protocol === 'vault'}
-	<label class="field">
-		<span>Username in the app</span>
-		<input class="input" autocomplete="off" spellcheck="false" autocapitalize="none" bind:value={vault.username} />
-	</label>
-	<label class="field">
-		<span>Password</span>
-		<input class="input" type="password" autocomplete="new-password" placeholder={vault.hasPassword ? '•••••••• (stored)' : ''} bind:value={vault.password} />
-		<small>{vault.hasPassword ? 'Leave empty to keep the stored password.' : 'Kept encrypted with the vault key, outside the database.'}</small>
-	</label>
+	<fieldset class="field">
+		<legend class="field-label">Whose login</legend>
+		<div class="segmented">
+			<label><input type="radio" bind:group={form.vault.personal} value={true} /><span>Each person’s own</span></label>
+			<label><input type="radio" bind:group={form.vault.personal} value={false} /><span>One shared login</span></label>
+		</div>
+		<small>
+			{form.vault.personal
+				? 'The first time someone opens the app, they choose a login from their own vault. Nobody uses someone else’s.'
+				: 'Everyone who may open the app signs in with the login below. New apps like this are yours only until you give others access.'}
+		</small>
+	</fieldset>
+	{#if !form.vault.personal}
+		<label class="field">
+			<span>Username in the app</span>
+			<input class="input" autocomplete="off" spellcheck="false" autocapitalize="none" bind:value={vault.username} />
+		</label>
+		<label class="field">
+			<span>Password</span>
+			<input class="input" type="password" autocomplete="new-password" placeholder={vault.hasPassword ? '•••••••• (stored)' : ''} bind:value={vault.password} />
+			<small>{vault.hasPassword ? 'Leave empty to keep the stored password.' : 'Kept encrypted with the vault key, outside the database.'}</small>
+		</label>
+	{/if}
 	<fieldset class="field">
 		<legend class="field-label">When the tile is opened</legend>
 		<div class="segmented">

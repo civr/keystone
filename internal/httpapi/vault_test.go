@@ -99,3 +99,69 @@ func TestVault(t *testing.T) {
 		}
 	})
 }
+
+// A personal vault app signs everyone in with an item from their own vault.
+func TestVaultPersonal(t *testing.T) {
+	t.Parallel()
+	l, owner := adminClient(t, "192.168.1.20")
+	l.settings(t, func(s *settings.Settings) {
+		s.Login.PasskeyRequired, s.BruteForce.LoginPerAccountPerMinute = false, 100
+	})
+	var a protoApp
+	body(t, owner.must("POST", "/api/apps", map[string]any{"name": "Radarr", "url": "https://radarr.home.lan", "color": "#ffc230",
+		"protocol": "vault", "config": map[string]any{"vault": map[string]any{"mode": "copy", "personal": true}}}, 201).Body, &a)
+	base := "/api/apps/" + a.ID + "/vault"
+
+	owner.must("POST", "/api/admin/users", map[string]any{"username": "anna", "password": "long enough secret", "role": "member"}, 201)
+	anna := newClient(t, l.env, "192.168.1.30")
+	if r := password(anna, "anna", "long enough secret"); r.Code != 200 {
+		t.Fatalf("sign-in = %d", r.Code)
+	}
+
+	// Nothing chosen yet: the tile asks for an item.
+	if w := anna.do("POST", base+"/password", nil); w.Code != 409 || errCode(t, w) != "no_item" {
+		t.Fatalf("unlinked = %d %s", w.Code, w.Body.String())
+	}
+	if w := anna.do("POST", base+"/launch", nil); w.Code != 400 || errCode(t, w) != "invalid" {
+		t.Fatalf("launch unlinked = %d %s", w.Code, w.Body.String())
+	}
+
+	item := func(c *client, user, pw string) string {
+		var it map[string]any
+		body(t, c.must("POST", "/api/vault", map[string]any{"title": "Radarr", "username": user, "password": pw}, 201).Body, &it)
+		return it["id"].(string)
+	}
+	ownItem, annaItem := item(owner, "thijs", "owner-pw"), item(anna, "anna", "anna-pw")
+
+	// Someone else's item can't be chosen.
+	anna.must("PUT", base+"/item", map[string]string{"item_id": ownItem}, 400)
+	anna.must("PUT", base+"/item", map[string]string{"item_id": annaItem}, 200)
+	owner.must("PUT", base+"/item", map[string]string{"item_id": ownItem}, 200)
+
+	got := func(c *client) (string, string) {
+		var v struct {
+			Username string `json:"username"`
+		}
+		var p struct {
+			Password string `json:"password"`
+		}
+		body(t, c.must("GET", base, nil, 200).Body, &v)
+		body(t, c.must("POST", base+"/password", nil, 200).Body, &p)
+		return v.Username, p.Password
+	}
+	if u, p := got(anna); u != "anna" || p != "anna-pw" {
+		t.Fatalf("anna = %s %s", u, p)
+	}
+	if u, p := got(owner); u != "thijs" || p != "owner-pw" {
+		t.Fatalf("owner = %s %s", u, p)
+	}
+	if !strings.Contains(anna.must("GET", "/api/vault", nil, 200).Body.String(), `"name":"Radarr"`) {
+		t.Fatal("vault list does not show the app the item signs in to")
+	}
+
+	// Deleting the item forgets the choice; unlinking too.
+	anna.must("DELETE", "/api/vault/"+annaItem, nil, 200)
+	anna.must("POST", base+"/password", nil, 409)
+	owner.must("PUT", base+"/item", map[string]string{"item_id": ""}, 200)
+	owner.must("POST", base+"/password", nil, 409)
+}

@@ -9,6 +9,8 @@ export interface VaultItem {
 	kind: VaultKind;
 	/** Provider id when the secret lives in 1Password. */
 	provider?: string;
+	/** Apps that sign you in with this item. */
+	apps?: { id: string; name: string }[];
 	updated_at: string;
 }
 

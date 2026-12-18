@@ -69,6 +69,8 @@ const ACTIONS: Record<string, string> = {
 	'vault.item_created': 'Vault item added',
 	'vault.item_updated': 'Vault item changed',
 	'vault.item_deleted': 'Vault item deleted',
+	'vault.item_linked': 'Vault login chosen for an app',
+	'vault.item_unlinked': 'Vault login removed from an app',
 	'user.created': 'User added',
 	'user.updated': 'User changed',
 	'user.deleted': 'User deleted',

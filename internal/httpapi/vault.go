@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -52,6 +53,23 @@ func (s *server) vaultApp(w http.ResponseWriter, r *http.Request) (apps.App, boo
 func (s *server) getVault(w http.ResponseWriter, r *http.Request) {
 	a, ok := s.vaultApp(w, r)
 	if !ok {
+		return
+	}
+	if personal(a) {
+		var id, title, user string
+		var has bool
+		err := s.d.Pool.QueryRow(r.Context(), `select i.id::text, i.title, i.username, i.password_sealed is not null or i.provider_id is not null
+			from vault_app_items l join vault_items i on i.id = l.item_id
+			where l.app_id = $1 and l.user_id is not distinct from $2`, a.ID, vaultOwner(r)).Scan(&id, &title, &user, &has)
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeJSON(w, http.StatusOK, map[string]any{"personal": true, "item": nil, "username": "", "has_password": false})
+			return
+		}
+		if err != nil {
+			errInternal(w, "vault get", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"personal": true, "item": map[string]string{"id": id, "title": title}, "username": user, "has_password": has})
 		return
 	}
 	var user string
@@ -124,22 +142,124 @@ func (s *server) vaultPassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "stepup_required", "Confirm this with your passkey first.")
 		return
 	}
-	var sealed *string
-	err := s.d.Pool.QueryRow(ctx, `select password_sealed from vault_entries where app_id = $1`, a.ID).Scan(&sealed)
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && sealed == nil) {
-		writeError(w, http.StatusNotFound, "no_password", "No password is stored for this app.")
-		return
-	}
+	_, pw, err := s.appLogin(r, a)
 	if err != nil {
-		errInternal(w, "vault password", err)
-		return
-	}
-	pw, err := crypto.Open(s.d.Secrets.VaultKey, *sealed)
-	if err != nil {
-		errInternal(w, "vault open", err)
+		loginError(w, err)
 		return
 	}
 	s.d.Audit.Log(ctx, actor(ctx), "vault.revealed", clientIP(ctx), map[string]any{"id": a.ID, "app": a.Name})
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]string{"password": string(pw)})
+	writeJSON(w, http.StatusOK, map[string]string{"password": pw})
+}
+
+func personal(a apps.App) bool {
+	return a.Protocol == apps.Vault && a.Config.Vault != nil && a.Config.Vault.Personal
+}
+
+var (
+	errNoLogin = errors.New("no password stored")
+	errNoItem  = errors.New("no vault item chosen")
+)
+
+// appLogin returns the username and password a vault app signs in with for
+// this session: the person's own vault item when the app is personal, else
+// the app's one shared login.
+func (s *server) appLogin(r *http.Request, a apps.App) (string, string, error) {
+	ctx := r.Context()
+	var user, provID, ref string
+	var sealed *string
+	var err error
+	if personal(a) {
+		err = s.d.Pool.QueryRow(ctx, `select i.username, i.password_sealed, coalesce(i.provider_id::text, ''), i.provider_ref
+			from vault_app_items l join vault_items i on i.id = l.item_id
+			where l.app_id = $1 and l.user_id is not distinct from $2 and i.user_id is not distinct from $2`,
+			a.ID, vaultOwner(r)).Scan(&user, &sealed, &provID, &ref)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", "", errNoItem
+		}
+	} else {
+		err = s.d.Pool.QueryRow(ctx, `select username, password_sealed from vault_entries where app_id = $1`, a.ID).Scan(&user, &sealed)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", "", errNoLogin
+		}
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if provID != "" {
+		sec, err := s.providerSecret(ctx, provID, ref)
+		if err != nil {
+			return "", "", fmt.Errorf("%w: %v", errProvider, err)
+		}
+		if sec.Username != "" {
+			user = sec.Username
+		}
+		return user, sec.Password, nil
+	}
+	if sealed == nil {
+		return "", "", errNoLogin
+	}
+	pw, err := crypto.Open(s.d.Secrets.VaultKey, *sealed)
+	return user, string(pw), err
+}
+
+var errProvider = errors.New("1Password")
+
+func loginError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, errNoItem):
+		writeError(w, http.StatusConflict, "no_item", "Choose the login for this app from your vault.")
+	case errors.Is(err, errNoLogin):
+		writeError(w, http.StatusNotFound, "no_password", "No password is stored for this app.")
+	case errors.Is(err, errProvider):
+		writeError(w, http.StatusBadGateway, "provider", "The item could not be read from 1Password.")
+	default:
+		errInternal(w, "vault login", err)
+	}
+}
+
+// linkVaultItem sets which item from the person's own vault a personal vault
+// app signs in with; an empty item_id forgets the choice.
+func (s *server) linkVaultItem(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	a, ok := s.vaultApp(w, r)
+	if !ok {
+		return
+	}
+	if !personal(a) {
+		writeInvalid(w, "item_id", "This app uses one shared login.")
+		return
+	}
+	var in struct {
+		ItemID string `json:"item_id"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.ItemID == "" {
+		if _, err := s.d.Pool.Exec(ctx, `delete from vault_app_items where app_id = $1 and user_id is not distinct from $2`, a.ID, vaultOwner(r)); err != nil {
+			errInternal(w, "vault unlink", err)
+			return
+		}
+		s.d.Audit.Log(ctx, actor(ctx), "vault.item_unlinked", clientIP(ctx), map[string]any{"id": a.ID, "app": a.Name})
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return
+	}
+	var title string
+	err := s.d.Pool.QueryRow(ctx, `select title from vault_items where id::text = $1 and user_id is not distinct from $2`, in.ItemID, vaultOwner(r)).Scan(&title)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeInvalid(w, "item_id", "Choose an item from your own vault.")
+		return
+	}
+	if err != nil {
+		errInternal(w, "vault link", err)
+		return
+	}
+	if _, err := s.d.Pool.Exec(ctx, `insert into vault_app_items (app_id, user_id, item_id) values ($1, $2, $3)
+		on conflict (app_id, user_id) do update set item_id = excluded.item_id`, a.ID, vaultOwner(r), in.ItemID); err != nil {
+		errInternal(w, "vault link", err)
+		return
+	}
+	s.d.Audit.Log(ctx, actor(ctx), "vault.item_linked", clientIP(ctx), map[string]any{"id": a.ID, "app": a.Name, "item": title})
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

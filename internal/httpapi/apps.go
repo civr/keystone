@@ -321,7 +321,7 @@ func (s *server) listApps(w http.ResponseWriter, r *http.Request) {
 				cfg.SAML = &apps.SAML{IdPInitiated: sm.IdPInitiated}
 			}
 			if v := list[i].Config.Vault; v != nil {
-				cfg.Vault = &apps.VaultLogin{Mode: v.Mode} // how the tile opens
+				cfg.Vault = &apps.VaultLogin{Mode: v.Mode, Personal: v.Personal} // how the tile opens
 			}
 			list[i].Config, list[i].Access, list[i].HasSecret = cfg, nil, false
 		}
@@ -368,8 +368,9 @@ func (s *server) createApp(w http.ResponseWriter, r *http.Request) {
 	if !ok || !s.prepareConfig(ctx, w, "", &in) || !s.checkAccess(ctx, w, in.Access) || !s.overrideFree(ctx, w, in.Config.Account) {
 		return
 	}
-	// A shared vault password is the owner's until an admin says otherwise.
-	if in.Protocol == apps.Vault && in.Access == nil {
+	// A shared vault password is the owner's until an admin says otherwise;
+	// with personal logins everyone uses their own.
+	if in.Protocol == apps.Vault && in.Access == nil && (in.Config.Vault == nil || !in.Config.Vault.Personal) {
 		in.Access = []string{accounts.OwnerID}
 	}
 	rows, err := s.d.Pool.Query(ctx, `insert into apps (id, name, url, color, icon, protocol, config, access, sort, created_at)

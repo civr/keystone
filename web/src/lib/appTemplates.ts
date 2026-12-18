@@ -84,7 +84,7 @@ export const TEMPLATES: AppTemplate[] = [
 		id: 'sabnzbd',
 		name: 'SABnzbd',
 		color: '#f5a623',
-		hint: 'SABnzbd has no single sign-on, so Keystone fills in its login. Fill in its username and password below. Keystone and SABnzbd must share a domain and both use https.',
+		hint: 'SABnzbd has no single sign-on, so Keystone fills in its login with each person’s own SABnzbd login from their vault. Keystone and SABnzbd must share a domain and both use https.',
 		apply: (b, f) => {
 			f.protocol = 'vault';
 			f.vault.mode = 'form';

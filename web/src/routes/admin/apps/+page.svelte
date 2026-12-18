@@ -264,7 +264,7 @@
 				editing = created;
 				toast(`${created.name} added`);
 			}
-			if (proto.protocol === 'vault' || (proto.protocol === 'gate' && proto.gate.sign_in)) {
+			if ((proto.protocol === 'vault' && !proto.vault.personal) || (proto.protocol === 'gate' && proto.gate.sign_in)) {
 				const v: { username: string; password?: string } = { username: vault.username.trim() };
 				if (vault.password) v.password = vault.password;
 				await api.send('PUT', `/apps/${editing!.id}/vault`, v);

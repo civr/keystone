@@ -90,3 +90,14 @@ describe('tileHref', () => {
 		expect(tileHref({ ...base, url: 'javascript:alert(1)' })).toBeNull();
 	});
 });
+
+describe('personal vault logins', () => {
+	it('is the default for a new vault app and kept off for older ones', () => {
+		const f = protocolForm(null);
+		f.protocol = 'vault';
+		expect(protocolPayload(f).config.vault).toEqual({ mode: 'copy', personal: true });
+		const old = protocolForm({ protocol: 'vault', config: {} } as unknown as App);
+		expect(old.vault.personal).toBe(false);
+		expect(protocolPayload(old).config.vault).toEqual({ mode: 'copy' });
+	});
+});

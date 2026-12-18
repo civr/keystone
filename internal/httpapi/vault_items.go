@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -45,15 +46,17 @@ func (s *server) vaultRoutes(r chi.Router) {
 }
 
 type vaultItem struct {
-	ID          string    `json:"id"`
-	Title       string    `json:"title"`
-	URL         string    `json:"url"`
-	Username    string    `json:"username"`
-	HasPassword bool      `json:"has_password"`
-	HasNote     bool      `json:"has_note"`
-	Kind        string    `json:"kind"`
-	Provider    string    `json:"provider,omitempty"` // provider id when linked
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	URL         string `json:"url"`
+	Username    string `json:"username"`
+	HasPassword bool   `json:"has_password"`
+	HasNote     bool   `json:"has_note"`
+	Kind        string `json:"kind"`
+	Provider    string `json:"provider,omitempty"` // provider id when linked
+	// Apps that sign this person in with the item: [{id, name}].
+	Apps      json.RawMessage `json:"apps"`
+	UpdatedAt time.Time       `json:"updated_at"`
 }
 
 type vaultItemInput struct {
@@ -117,7 +120,10 @@ func vaultOwner(r *http.Request) *string { return accounts.Ref(SessionFrom(r.Con
 
 func (s *server) listVaultItems(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.d.Pool.Query(r.Context(), `select id, title, url, username, password_sealed is not null or provider_id is not null,
-		note_sealed is not null, kind, coalesce(provider_id::text, ''), updated_at from vault_items where user_id is not distinct from $1
+		note_sealed is not null, kind, coalesce(provider_id::text, ''), updated_at,
+		coalesce((select json_agg(json_build_object('id', a.id, 'name', a.name) order by a.name) from vault_app_items l
+			join apps a on a.id = l.app_id where l.item_id = vault_items.id), '[]')
+		from vault_items where user_id is not distinct from $1
 		order by lower(title), id`, vaultOwner(r))
 	if err != nil {
 		errInternal(w, "vault list", err)
@@ -125,7 +131,7 @@ func (s *server) listVaultItems(w http.ResponseWriter, r *http.Request) {
 	}
 	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (vaultItem, error) {
 		var it vaultItem
-		err := row.Scan(&it.ID, &it.Title, &it.URL, &it.Username, &it.HasPassword, &it.HasNote, &it.Kind, &it.Provider, &it.UpdatedAt)
+		err := row.Scan(&it.ID, &it.Title, &it.URL, &it.Username, &it.HasPassword, &it.HasNote, &it.Kind, &it.Provider, &it.UpdatedAt, &it.Apps)
 		return it, err
 	})
 	if err != nil {

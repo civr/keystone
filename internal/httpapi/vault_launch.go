@@ -13,11 +13,9 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5"
 	"github.com/redis/go-redis/v9"
 
 	"github.com/civr/keystone/internal/apps"
-	"github.com/civr/keystone/internal/crypto"
 	"github.com/civr/keystone/internal/loginform"
 	"github.com/civr/keystone/internal/session"
 )
@@ -55,6 +53,18 @@ func (s *server) vaultLaunch(w http.ResponseWriter, r *http.Request) {
 	if !session.VaultOpen(*SessionFrom(ctx), time.Duration(settingsFrom(ctx).Vault.ReconfirmMinutes)*time.Minute, time.Now()) {
 		writeError(w, http.StatusForbidden, "stepup_required", "Confirm this with your passkey first.")
 		return
+	}
+	if personal(a) {
+		var linked bool
+		if err := s.d.Pool.QueryRow(ctx, `select exists (select 1 from vault_app_items where app_id = $1 and user_id is not distinct from $2)`,
+			a.ID, vaultOwner(r)).Scan(&linked); err != nil {
+			errInternal(w, "vault launch", err)
+			return
+		}
+		if !linked {
+			loginError(w, errNoItem)
+			return
+		}
 	}
 	tok, err := randomToken()
 	if err != nil {
@@ -96,20 +106,9 @@ func (s *server) vaultLaunchPage(w http.ResponseWriter, r *http.Request) {
 		gone()
 		return
 	}
-	var user string
-	var sealed *string
-	err = s.d.Pool.QueryRow(ctx, `select username, password_sealed from vault_entries where app_id = $1`, a.ID).Scan(&user, &sealed)
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && sealed == nil) {
-		http.Error(w, "No password is stored for this app.", http.StatusNotFound)
-		return
-	}
+	user, pw, err := s.appLogin(r, a)
 	if err != nil {
-		errInternal(w, "vault launch", err)
-		return
-	}
-	pw, err := crypto.Open(s.d.Secrets.VaultKey, *sealed)
-	if err != nil {
-		errInternal(w, "vault open", err)
+		loginError(w, err)
 		return
 	}
 	v := a.Config.Vault

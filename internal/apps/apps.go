@@ -111,7 +111,10 @@ const (
 
 // VaultLogin says how a vault tile signs in.
 type VaultLogin struct {
-	Mode      string `json:"mode"`
+	Mode string `json:"mode"`
+	// Personal: each person signs in with an item from their own vault
+	// (vault_app_items) instead of the app's one shared login.
+	Personal  bool   `json:"personal,omitempty"`
 	LoginURL  string `json:"login_url,omitempty"`
 	UserField string `json:"user_field,omitempty"`
 	PassField string `json:"pass_field,omitempty"`
@@ -226,6 +229,9 @@ func (c *Config) Validate(protocol string) (field, msg string) {
 	case Link:
 	case Vault:
 		if vault == nil || vault.Mode == "" || vault.Mode == VaultCopy {
+			if vault != nil && vault.Personal {
+				c.Vault = &VaultLogin{Mode: VaultCopy, Personal: true}
+			}
 			break
 		}
 		if vault.Mode != VaultForm && vault.Mode != VaultJSON {

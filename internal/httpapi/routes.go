@@ -111,4 +111,5 @@ func (s *server) appRoutes(r chi.Router) {
 	meW.Put("/{id}/vault", s.appAdmin(s.putVault))
 	me.Post("/{id}/vault/password", s.vaultPassword)
 	me.Post("/{id}/vault/launch", s.vaultLaunch)
+	meW.Put("/{id}/vault/item", s.linkVaultItem)
 }

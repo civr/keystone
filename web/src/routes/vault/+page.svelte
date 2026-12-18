@@ -26,6 +26,17 @@
 			loadError = e instanceof ApiError ? e.message : 'The vault could not be loaded.';
 		}
 	}
+	// Stop an app from signing you in with this item; it asks again next time.
+	async function unlink(appId: string, name: string) {
+		try {
+			await api.send('PUT', `/apps/${appId}/vault/item`, { item_id: '' });
+			await load();
+			current = items?.find((i) => i.id === current?.id) ?? null;
+			toast(`${name} no longer uses this login`);
+		} catch (e) {
+			toast(e instanceof ApiError ? e.message : 'That did not work.', 'error');
+		}
+	}
 	onMount(() => {
 		api.get<Me>('/me').then((m) => (me = m), () => {});
 		load();
@@ -305,6 +316,17 @@
 			<div class="fld loose">
 				<span class="k">note</span>
 				<p class="v note">{secret ? secret.note : '…'}</p>
+			</div>
+		{/if}
+		{#if it.apps?.length}
+			<div class="fld loose">
+				<span class="k">signs you in to</span>
+				{#each it.apps as a (a.id)}
+					<div class="v-row">
+						<span class="v">{a.name}</span>
+						<button type="button" class="btn btn-flat btn-sm" onclick={() => unlink(a.id, a.name)}>Stop</button>
+					</div>
+				{/each}
 			</div>
 		{/if}
 		<div class="fld loose">

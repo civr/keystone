@@ -55,6 +55,8 @@
 		"user.updated",
 		"vault.item_created",
 		"vault.item_deleted",
+		"vault.item_linked",
+		"vault.item_unlinked",
 		"vault.item_updated",
 		"vault.provider_added",
 		"vault.provider_removed",

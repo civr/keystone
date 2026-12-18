@@ -7,7 +7,7 @@ export const PROTOCOLS: { value: Protocol; label: string; help: string }[] = [
 	{ value: 'oidc', label: 'OpenID Connect', help: 'Keystone is the app’s OIDC provider (for example Project Nimbus).' },
 	{ value: 'ldap', label: 'LDAP', help: 'The app checks your password through keystone-ldap (for example Jellyfin).' },
 	{ value: 'gate', label: 'Gate', help: 'keystone-gate lets only signed-in people through and tells the app who they are (for example Home Assistant).' },
-	{ value: 'vault', label: 'Vault', help: 'Keystone keeps the username and password and copies the password when you open the app.' }
+	{ value: 'vault', label: 'Vault', help: 'For apps with only a username and password: everyone signs in with a login from their own vault, or one shared login. Keystone fills it in or copies the password.' }
 ];
 
 /** Suggested gate exceptions for native apps (spec §10). */
@@ -34,7 +34,7 @@ export interface ProtocolForm {
 		pass_field: string;
 		header: string;
 	};
-	vault: { mode: VaultMode; login_url: string; user_field: string; pass_field: string; login_page: string };
+	vault: { mode: VaultMode; personal: boolean; login_url: string; user_field: string; pass_field: string; login_page: string };
 	requireMFA: boolean;
 }
 
@@ -63,6 +63,8 @@ export function protocolForm(app: App | null): ProtocolForm {
 		},
 		vault: {
 			mode: c.vault?.mode ?? 'copy',
+			// New apps use each person's own login; older ones keep their shared one.
+			personal: app ? !!c.vault?.personal : true,
 			login_url: c.vault?.login_url ?? '',
 			user_field: c.vault?.user_field ?? 'username',
 			pass_field: c.vault?.pass_field ?? 'password',
@@ -117,9 +119,10 @@ export function protocolPayload(f: ProtocolForm): { protocol: Protocol; config: 
 		case 'vault':
 			config.vault =
 				f.vault.mode === 'copy'
-					? { mode: 'copy' }
+					? { mode: 'copy', ...(f.vault.personal ? { personal: true } : {}) }
 					: {
 							mode: f.vault.mode,
+							...(f.vault.personal ? { personal: true } : {}),
 							login_url: f.vault.login_url.trim(),
 							user_field: f.vault.user_field.trim(),
 							pass_field: f.vault.pass_field.trim(),
