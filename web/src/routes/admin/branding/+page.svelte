@@ -242,6 +242,8 @@
 		font-weight: 600;
 	}
 	.mini-card img {
+		width: auto;
+		max-width: 72px;
 		object-fit: contain;
 	}
 	.thumb-actions {
@@ -263,7 +265,8 @@
 	}
 	.logo {
 		flex: none;
-		width: 48px;
+		width: auto;
+		max-width: 96px;
 		height: 48px;
 		object-fit: contain;
 	}
@@ -326,6 +329,8 @@
 		font-weight: 600;
 	}
 	.pv-bar img {
+		width: auto;
+		max-width: 88px;
 		object-fit: contain;
 	}
 	.pv-body {

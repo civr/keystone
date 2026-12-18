@@ -43,8 +43,9 @@
 	font-weight: 600;
 }
 .auth-name .mark {
-	width: 32px;
-	height: 32px;
+	width: auto;
+	max-width: 200px;
+	height: 40px;
 	object-fit: contain;
 }
 .auth-brand .auth-welcome {

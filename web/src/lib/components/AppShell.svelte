@@ -274,10 +274,12 @@
 	.brand:hover {
 		text-decoration: none;
 	}
+	/* Fixed height, own width: a wide logo stays readable instead of shrinking into a square. */
 	.brand-mark {
 		flex: none;
-		width: 24px;
-		height: 24px;
+		width: auto;
+		max-width: 160px;
+		height: 28px;
 		object-fit: contain;
 	}
 	.brand-mark.plate {
