@@ -155,6 +155,9 @@
 			const notes = [...(a?.note ? [a.note] : []), ...(d.notes ?? [])];
 			// A form found on the page beats the catalog: it has the app's exact fields.
 			const useForm = !!d.login_url && (target === 'gate' ? form.gate.sign_in === 'form' || !form.gate.sign_in : form.vault.mode !== 'json');
+			// The person just picked how the tile opens: never switch it back by itself, offer the catalog's way instead.
+			const keep = target === 'vault' && quiet && !!a && a.protocol === 'vault' && a.mode !== form.vault.mode;
+			const apply = !!a && fits(a) && !keep;
 			if (useForm && d.login_url) {
 				if (target === 'vault') {
 					if (form.vault.mode === 'copy') form.vault.mode = 'form';
@@ -170,13 +173,13 @@
 					form.gate.user_field = d.user_field || 'username';
 					form.gate.pass_field = d.pass_field || 'password';
 				}
-			} else if (a && fits(a)) {
+			} else if (a && apply) {
 				applyApp(a, d.page_url);
 			}
 			let text = a ? `Recognised ${a.name}.` : '';
 			if (useForm) text = (text ? text + ' ' : '') + fieldsText(d);
-			else if (a && fits(a)) text += ' Settings filled in.';
-			found = { text, notes, error: false, app: a && !useForm && !fits(a) ? a : null, base: d.page_url, target };
+			else if (apply) text += ' Settings filled in.';
+			found = { text, notes, error: false, app: a && !useForm && !apply ? a : null, base: d.page_url, target };
 		} catch (e) {
 			const msg = e instanceof ApiError ? e.message : 'Keystone could not look for the login form.';
 			found = { text: msg, notes: [], error: true, app: null, base: '', target };
