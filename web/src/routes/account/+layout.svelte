@@ -32,8 +32,3 @@
 	{/key}
 </AppShell>
 
-<style>
-	.pane {
-		max-width: 760px;
-	}
-</style>

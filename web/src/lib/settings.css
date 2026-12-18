@@ -34,7 +34,6 @@
 .group h2,
 .group .group-head h2 {
 	margin: 0 0 8px;
-	padding: 0 2px;
 	font-family: var(--font);
 	font-size: 0.875rem;
 	font-weight: 600;
@@ -54,7 +53,6 @@
 }
 .group > .foot {
 	margin: 7px 0 0;
-	padding: 0 2px;
 	font-size: 0.8125rem;
 	line-height: 1.4;
 	color: var(--color-text-muted);

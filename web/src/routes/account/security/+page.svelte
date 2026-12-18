@@ -194,6 +194,7 @@
 				</button>
 			{/if}
 		</div>
+		{#if passkeys.length}
 		<ul class="card list">
 			{#each passkeys as p (p.id)}
 				<li class="srow wrap-phone" animate:flip={{ duration: still ? 0 : 200, easing: easeOut }} out:fade={{ duration: still ? 0 : 150 }}>
@@ -238,6 +239,9 @@
 				</li>
 			{/each}
 		</ul>
+		{:else}
+			<p class="empty-note">No passkeys yet. With a passkey you sign in without a password.</p>
+		{/if}
 		{#if passkeys.length === 1}
 			<p class="foot">Your last passkey cannot be removed. Add a second one first, for example on your phone.</p>
 		{/if}

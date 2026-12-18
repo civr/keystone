@@ -48,7 +48,7 @@
 			<span class="avatar" aria-hidden="true">{initials(me?.display_name || me?.username || '·')}</span>
 			<div class="text">
 				<span class="label">{me?.display_name || me?.username || '…'}</span>
-				<p class="help">{#if me}{me.username}{#if me.email} · {me.email}{/if}{:else}&nbsp;{/if}</p>
+				<p class="help">{#if me}{[me.display_name && me.username, me.email].filter(Boolean).join(' · ') || 'No e-mail address'}{:else}&nbsp;{/if}</p>
 			</div>
 			{#if me}<span class="chip" class:accent={me.role !== 'member'}>{ROLE[me.role]}</span>{/if}
 		</div>
@@ -76,7 +76,7 @@
 				<input class="input" type="password" autocomplete="new-password" bind:value={repeat} aria-invalid={errors.repeat ? 'true' : undefined} />
 				{#if errors.repeat}<small class="field-error" role="alert">{errors.repeat}</small>{/if}
 			</label>
-			<div class="actions">
+			<div>
 				<button class="btn btn-primary" disabled={saving || !current || !next || !repeat}>
 					{#if saving}<span class="spinner" aria-hidden="true"></span>{/if}
 					Change password
@@ -88,12 +88,10 @@
 </section>
 
 <style>
+	/* Password boxes stay a readable width on a wide window; the button sits under them. */
 	.pw {
 		display: grid;
 		gap: 14px;
-	}
-	.actions {
-		display: flex;
-		justify-content: flex-end;
+		grid-template-columns: minmax(0, 480px);
 	}
 </style>
