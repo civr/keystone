@@ -74,7 +74,7 @@ func (s Settings) Validate(requesterIP netip.Addr) error {
 		inRange("session.duration_hours", s.Session.DurationHours, 1, 8760),
 		inRange("session.trusted_device_days", s.Session.TrustedDeviceDays, 0, 365),
 		oneOf("session.same_site", s.Session.SameSite, "Lax", "Strict"),
-		inRange("login.step_up_minutes", s.Login.StepUpMinutes, 1, 60),
+		inRange("login.step_up_minutes", s.Login.StepUpMinutes, 0, 1440),
 		oneOf("login.user_verification", s.Login.UserVerification, "required", "preferred"),
 		inRange("brute_force.login_per_ip_per_minute", s.BruteForce.LoginPerIPPerMinute, 1, 1000),
 		inRange("brute_force.login_per_account_per_minute", s.BruteForce.LoginPerAccountPerMinute, 1, 1000),

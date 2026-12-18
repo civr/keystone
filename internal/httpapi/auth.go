@@ -103,7 +103,8 @@ func requireStepUp(next http.Handler) http.Handler {
 
 // needsStepUp reports whether a sensitive action needs a fresh confirmation.
 func needsStepUp(sess session.Session, cfg settings.Settings, now time.Time) bool {
-	return !session.ConfirmedWithin(sess, time.Duration(cfg.Login.StepUpMinutes)*time.Minute, now)
+	// 0 = never ask again: signing in is enough.
+	return cfg.Login.StepUpMinutes > 0 && !session.ConfirmedWithin(sess, time.Duration(cfg.Login.StepUpMinutes)*time.Minute, now)
 }
 
 // mustRegisterGate blocks every API call of a session created with a

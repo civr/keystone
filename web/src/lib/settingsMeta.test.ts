@@ -125,6 +125,7 @@ describe('weakens', () => {
 	it('step-up window raised', () => {
 		expect(weakens('login.step_up_minutes', 5, 15)).toBe(true);
 		expect(weakens('login.step_up_minutes', 5, 1)).toBe(false);
+		expect(weakens('login.step_up_minutes', 5, 0)).toBe(true);
 	});
 	it('idle timeout switched off or raised (0 = off)', () => {
 		expect(weakens('session.idle_timeout_minutes', 30, 0)).toBe(true);

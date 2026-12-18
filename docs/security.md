@@ -22,7 +22,7 @@ What Keystone guarantees, what depends on your configuration, and what it cannot
   temporary lock.
 - **Second factors:** passkeys (WebAuthn) and authenticator codes (TOTP, RFC 6238, each code usable once, secret
   sealed with `data_key`). Apps can require that a second factor was used.
-- **Sensitive actions** ask you to confirm again (passkey, or password plus code while you have no passkey).
+- **Sensitive actions** ask you to confirm again (passkey, or password plus code while you have no passkey) once your last confirmation is older than **Sign-in & MFA › Confirm again after**. 0 turns this off: signing in is then enough.
 - **Reverse-proxy sign-in** trusts the identity header only when the request reached Keystone directly from a
   configured proxy address (the last `X-Forwarded-For` hop, which Keystone's own Caddy appends). **Your proxy must
   strip that header from every client request, on every route**, and only it may reach Keystone; otherwise anyone can

@@ -156,12 +156,12 @@ export const settingsMeta: Record<string, FieldMeta> = {
 	},
 	'login.step_up_minutes': {
 		label: 'Confirm again after',
-		help: 'Changes in Settings ask you to confirm again when your last confirmation is older than this.',
+		help: 'Changes in the admin portal ask you to confirm again when your last confirmation is older than this. 0 = never: signing in is enough.',
 		kind: 'int',
-		min: 1,
-		max: 60,
+		min: 0,
+		max: 1440,
 		unit: 'minutes',
-		weakens: raised
+		weakens: limitLoosened
 	},
 
 	'brute_force.login_per_ip_per_minute': {
@@ -364,7 +364,7 @@ export const settingsMeta: Record<string, FieldMeta> = {
 		min: 0,
 		max: 1440,
 		unit: 'minutes',
-		weakens: raised
+		weakens: limitLoosened
 	},
 	'vault.clipboard_clear_seconds': {
 		label: 'Clear clipboard after',
