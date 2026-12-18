@@ -257,8 +257,7 @@
 	</label>
 	<label class="check">
 		<input type="checkbox" bind:checked={form.saml.idp_initiated} />
-		<span>Tile signs in directly (IdP-initiated)</span>
-		<small>Off: the tile opens the address above and the app asks Keystone to sign you in.</small>
+		<span>Tile signs in directly (IdP-initiated)<small>Off: the tile opens the address above and the app asks Keystone to sign you in.</small></span>
 	</label>
 {:else if form.protocol === 'oidc'}
 	<fieldset class="field">
@@ -600,17 +599,23 @@
 	.conn dt {
 		color: var(--color-text-muted);
 		font-weight: 600;
-		padding-top: 4px;
+		line-height: 28px;
 	}
 	.conn dd {
 		margin: 0;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
+		min-height: 28px;
 		gap: 6px;
 		min-width: 0;
 	}
+	/* Copy buttons in one column at the right. */
+	.conn dd > .btn {
+		margin-left: auto;
+	}
 	.conn code {
+		flex: 1;
 		overflow-wrap: anywhere;
 		user-select: all;
 	}

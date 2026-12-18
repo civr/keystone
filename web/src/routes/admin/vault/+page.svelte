@@ -147,11 +147,6 @@
 		flex-direction: column;
 		gap: 16px;
 	}
-	fieldset {
-		margin: 0;
-		padding: 0;
-		border: 0;
-	}
 	.checks {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));

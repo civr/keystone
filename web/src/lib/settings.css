@@ -133,6 +133,8 @@
 	gap: 8px;
 }
 .srow .unit {
+	/* Fixed width, so number boxes line up whatever the unit (hours, minutes, days). */
+	min-width: 56px;
 	font-size: 0.875rem;
 	color: var(--color-text-muted);
 	white-space: nowrap;

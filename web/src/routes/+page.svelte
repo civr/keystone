@@ -122,6 +122,10 @@
 	.banner p {
 		margin: 0;
 	}
+	/* A link inside a sentence: no button padding, so no gap before the full stop. */
+	.banner .link {
+		padding: 0;
+	}
 	.banner strong {
 		color: var(--color-warning-text);
 		font-weight: 700;

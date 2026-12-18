@@ -761,14 +761,7 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	fieldset {
-		margin: 0;
-		padding: 0;
-		border: 0;
-		min-width: 0;
-	}
 	legend {
-		padding: 0;
 		margin-bottom: 8px;
 	}
 	.swatches {

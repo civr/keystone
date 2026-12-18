@@ -300,9 +300,4 @@
 		gap: 10px;
 		margin: 6px 0 8px;
 	}
-	fieldset {
-		margin: 0;
-		padding: 0;
-		border: 0;
-	}
 </style>

@@ -189,7 +189,7 @@
 					<div class="srow wrap-phone">
 						<div class="text">
 							<span class="label">{KEY_INFO[k.use].label}</span>
-							<p class="help">Sinds {date(k.created_at)} · <span class="mono">{k.id}</span></p>
+							<p class="help">Since {date(k.created_at)} · <span class="mono">{k.id}</span></p>
 						</div>
 						<div class="control key-actions">
 							<button type="button" class="btn btn-secondary btn-sm" onclick={() => download(`keystone-${k.use}.pem`, k.cert_pem)}>Certificate</button>

@@ -575,6 +575,16 @@ select.input {
 	min-width: 0;
 }
 .field > span,
+/* Fieldsets only group; the browser's border and legend padding pushed them off the grid. */
+fieldset {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+legend {
+	padding: 0;
+}
 .field-label {
 	font-size: 0.875rem;
 	font-weight: 600;
